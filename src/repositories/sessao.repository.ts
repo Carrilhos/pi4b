@@ -128,3 +128,17 @@ export async function atualizarSessao(id: number, dados: NovaSessao) {
     [dados.monitorId, dados.disciplinaId, dados.inicio, dados.fim, dados.local, dados.vagas, id]
   );
 }
+// Muda só o status da sessão (usado para cancelar e concluir).
+export async function atualizarStatusSessao(id: number, novoStatus: string) {
+  await pool.query('UPDATE sessao SET status = $1 WHERE id = $2', [novoStatus, id]);
+}
+
+// A sessão já terminou? Compara o fim com a hora atual no próprio SQL.
+// LOCALTIMESTAMP não tem fuso, igual à coluna "fim", então a comparação é direta.
+export async function sessaoJaTerminou(id: number): Promise<boolean> {
+  const resultado = await pool.query<{ terminou: boolean }>(
+    'SELECT fim <= LOCALTIMESTAMP AS terminou FROM sessao WHERE id = $1',
+    [id]
+  );
+  return resultado.rows[0].terminou;
+}
