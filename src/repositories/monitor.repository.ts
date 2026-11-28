@@ -17,6 +17,9 @@ export async function monitorAtendeDisciplina(monitorId: number, disciplinaId: n
   );
   return resultado.rows.length > 0;
 }
+
+// ---------- T11: listagem e detalhe de monitores ----------
+
 // Monitor como a API devolve (camelCase), com os ids das disciplinas que atende.
 export type Monitor = {
   id: number;
@@ -75,4 +78,29 @@ export async function listarMonitores(filtros: FiltrosMonitor) {
 export async function buscarMonitorComDisciplinas(id: number) {
   const resultado = await pool.query<Monitor>(CONSULTA_MONITOR + ' WHERE m.id = $1', [id]);
   return resultado.rows[0];
+}
+
+// ---------- T12: cadastro de monitor ----------
+
+// Devolve o monitor ligado a este aluno, ou undefined se o aluno ainda não é monitor.
+export async function buscarMonitorPorAlunoId(alunoId: number) {
+  const resultado = await pool.query<{ id: number }>('SELECT id FROM monitor WHERE aluno_id = $1', [alunoId]);
+  return resultado.rows[0];
+}
+
+// Cria o monitor e liga as disciplinas a ele em UM ÚNICO comando SQL.
+// Como é um comando só, ou grava tudo ou não grava nada (não sobra monitor sem disciplina).
+// O monitor nasce ativo (DEFAULT TRUE da tabela). Devolve o id do novo monitor.
+export async function inserirMonitor(alunoId: number, disciplinaIds: number[]) {
+  const resultado = await pool.query<{ id: number }>(
+    `WITH novo AS (
+       INSERT INTO monitor (aluno_id) VALUES ($1) RETURNING id
+     ), vinculos AS (
+       INSERT INTO monitor_disciplina (monitor_id, disciplina_id)
+       SELECT novo.id, d FROM novo, unnest($2::int[]) AS d
+     )
+     SELECT id FROM novo`,
+    [alunoId, disciplinaIds]
+  );
+  return resultado.rows[0].id;
 }
