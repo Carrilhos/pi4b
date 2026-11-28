@@ -98,3 +98,47 @@ export async function atualizarSessao(id: number, dados: NovaSessao) {
   await sessaoRepository.atualizarSessao(id, dados);
   return sessaoRepository.buscarSessaoPorId(id);
 }
+
+// Cancela uma sessão (DELETE). Não apaga a linha: muda o status para CANCELADA.
+// As inscrições continuam no banco e a restrição sessao_sem_sobreposicao libera o horário do monitor.
+export async function cancelarSessao(id: number) {
+  // 1. A sessão existe?
+  const sessao = await sessaoRepository.buscarSessaoPorId(id);
+  if (!sessao) {
+    throw new ErroNegocio(404, 'SESSAO_NAO_ENCONTRADA', 'Sessão não encontrada.');
+  }
+
+  // 2. Só sessões ABERTAS podem ser canceladas.
+  if (sessao.status !== 'ABERTA') {
+    throw new ErroNegocio(422, 'SESSAO_NAO_ABERTA', 'Só é possível cancelar sessões com status ABERTA.');
+  }
+
+  // 3. Tudo certo: muda o status e devolve a sessão completa.
+  await sessaoRepository.atualizarStatusSessao(id, 'CANCELADA');
+  return sessaoRepository.buscarSessaoPorId(id);
+}
+
+// Marca uma sessão como CONCLUIDA (PUT /sessoes/{id}/concluir).
+// Isso libera a avaliação, que depende da sessão estar concluída.
+export async function concluirSessao(id: number) {
+  // 1. A sessão existe?
+  const sessao = await sessaoRepository.buscarSessaoPorId(id);
+  if (!sessao) {
+    throw new ErroNegocio(404, 'SESSAO_NAO_ENCONTRADA', 'Sessão não encontrada.');
+  }
+
+  // 2. Só sessões ABERTAS podem ser concluídas.
+  if (sessao.status !== 'ABERTA') {
+    throw new ErroNegocio(422, 'SESSAO_NAO_ABERTA', 'Só é possível concluir sessões com status ABERTA.');
+  }
+
+  // 3. Só depois do horário de fim (a comparação com a hora atual é feita no SQL).
+  const terminou = await sessaoRepository.sessaoJaTerminou(id);
+  if (!terminou) {
+    throw new ErroNegocio(422, 'SESSAO_NAO_TERMINOU', 'A sessão só pode ser concluída depois do horário de fim.');
+  }
+
+  // 4. Tudo certo: muda o status e devolve a sessão completa.
+  await sessaoRepository.atualizarStatusSessao(id, 'CONCLUIDA');
+  return sessaoRepository.buscarSessaoPorId(id);
+}

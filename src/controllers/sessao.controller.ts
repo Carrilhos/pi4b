@@ -12,10 +12,31 @@ function ehInteiroPositivo(valor: unknown) {
   return typeof valor === 'number' && Number.isInteger(valor) && valor > 0;
 }
 
-// Confere o formato com a regex e se o JavaScript consegue entender a data
-// (isso barra, por exemplo, mês 13 ou hora 25).
+// Confere o formato com a regex e se a data existe de verdade.
+// O new Date() aceita dias que não existem (30/02 vira 02/03), então convertemos a data
+// e comparamos o texto de volta com o valor recebido: se mudou, a data não existe.
 function ehDataValida(valor: unknown, formato: RegExp) {
-  return typeof valor === 'string' && formato.test(valor) && !isNaN(new Date(valor).getTime());
+  if (typeof valor !== 'string' || !formato.test(valor)) {
+    return false;
+  }
+
+  // Só data (10 caracteres) ganha meia-noite. O "Z" evita que o fuso do computador mexa na conta.
+  const completo = valor.length === 10 ? valor + 'T00:00:00' : valor;
+  const data = new Date(completo + 'Z');
+  if (isNaN(data.getTime())) {
+    return false;
+  }
+
+  // toISOString() devolve YYYY-MM-DDTHH:MM:SS.sssZ; cortamos no tamanho do valor recebido.
+  return data.toISOString().slice(0, valor.length) === valor;
+}
+
+// Mensagem do campo inicio/fim: formato errado ou data que não existe (ex.: 30/02, hora 25).
+function problemaDeDataHora(valor: unknown) {
+  if (typeof valor === 'string' && FORMATO_DATA_HORA.test(valor)) {
+    return 'data ou hora inexistente';
+  }
+  return 'obrigatório, no formato YYYY-MM-DDTHH:MM:SS';
 }
 
 // Monta o erro 400 com todos os problemas encontrados, para devolver de uma vez.
@@ -53,10 +74,10 @@ function validarCorpoSessao(corpo: any): NovaSessao {
   const inicioValido = ehDataValida(inicio, FORMATO_DATA_HORA);
   const fimValido = ehDataValida(fim, FORMATO_DATA_HORA);
   if (!inicioValido) {
-    detalhes.push({ campo: 'inicio', problema: 'obrigatório, no formato YYYY-MM-DDTHH:MM:SS' });
+    detalhes.push({ campo: 'inicio', problema: problemaDeDataHora(inicio) });
   }
   if (!fimValido) {
-    detalhes.push({ campo: 'fim', problema: 'obrigatório, no formato YYYY-MM-DDTHH:MM:SS' });
+    detalhes.push({ campo: 'fim', problema: problemaDeDataHora(fim) });
   }
   // Como as duas datas têm exatamente o mesmo formato, comparar os textos
   // dá o mesmo resultado que comparar as datas.
@@ -123,7 +144,7 @@ export async function listarSessoes(req: Request, res: Response, next: NextFunct
       if (ehDataValida(data, FORMATO_DATA)) {
         filtros.data = data as string;
       } else {
-        detalhes.push({ campo: 'data', problema: 'deve estar no formato YYYY-MM-DD' });
+        detalhes.push({ campo: 'data', problema: 'deve ser uma data existente, no formato YYYY-MM-DD' });
       }
     }
 
@@ -157,6 +178,29 @@ export async function atualizarSessao(req: Request, res: Response, next: NextFun
     const id = lerId(req.params.id);
     const dados = validarCorpoSessao(req.body ?? {});
     const sessao = await sessaoService.atualizarSessao(id, dados);
+    res.status(200).json(sessao);
+  } catch (erro) {
+    next(erro);
+  }
+}
+
+// DELETE /sessoes/:id
+// Não apaga a linha: o service muda o status para CANCELADA.
+export async function cancelarSessao(req: Request, res: Response, next: NextFunction) {
+  try {
+    const id = lerId(req.params.id);
+    const sessao = await sessaoService.cancelarSessao(id);
+    res.status(200).json(sessao);
+  } catch (erro) {
+    next(erro);
+  }
+}
+
+// PUT /sessoes/:id/concluir
+export async function concluirSessao(req: Request, res: Response, next: NextFunction) {
+  try {
+    const id = lerId(req.params.id);
+    const sessao = await sessaoService.concluirSessao(id);
     res.status(200).json(sessao);
   } catch (erro) {
     next(erro);
