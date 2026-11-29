@@ -1,5 +1,10 @@
 import { Router } from 'express';
-import { criarInscricao } from '../controllers/inscricao.controller';
+import {
+  criarInscricao,
+  listarInscricoesDaSessao,
+  listarInscricoesDoAluno,
+  cancelarInscricao,
+} from '../controllers/inscricao.controller';
 
 // Liga cada URL à função do controller.
 // A documentação do Swagger fica no comentário @openapi logo acima de cada rota.
@@ -104,5 +109,203 @@ const router = Router();
  *                   mensagem: O monitor da sessão não pode se inscrever nela.
  */
 router.post('/sessoes/:id/inscricoes', criarInscricao);
+
+/**
+ * @openapi
+ * /alunos/{id}/inscricoes:
+ *   get:
+ *     summary: Lista as inscrições de um aluno
+ *     description: >
+ *       Base da tela "minhas inscrições". Cada inscrição (de qualquer status) vem com a sessão completa
+ *       no campo sessao, ordenadas pelo início da sessão. Sem inscrições, devolve uma lista vazia.
+ *     tags: [Inscrições]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Identificador do aluno (inteiro positivo).
+ *         schema: { type: integer, minimum: 1, example: 3 }
+ *     responses:
+ *       200:
+ *         description: Lista de inscrições do aluno (pode ser vazia).
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 allOf:
+ *                   - $ref: '#/components/schemas/Inscricao'
+ *                   - type: object
+ *                     properties:
+ *                       sessao: { $ref: '#/components/schemas/Sessao' }
+ *             example:
+ *               - id: 1
+ *                 sessaoId: 1
+ *                 alunoId: 3
+ *                 status: ATIVA
+ *                 criadaEm: '2026-11-24T15:30:00'
+ *                 sessao:
+ *                   id: 1
+ *                   monitorId: 1
+ *                   monitorNome: Ana Souza
+ *                   disciplinaId: 1
+ *                   disciplinaNome: Banco de Dados
+ *                   inicio: '2026-11-20T14:00:00'
+ *                   fim: '2026-11-20T15:30:00'
+ *                   local: Sala 204, Bloco C
+ *                   vagas: 10
+ *                   vagasDisponiveis: 9
+ *                   status: ABERTA
+ *       400:
+ *         description: O id não é um inteiro positivo.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: REQUISICAO_INVALIDA
+ *               mensagem: Dados inválidos na requisição.
+ *               detalhes:
+ *                 - { campo: id, problema: deve ser um inteiro positivo }
+ *       404:
+ *         description: Não existe aluno com esse id.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: ALUNO_NAO_ENCONTRADO
+ *               mensagem: Aluno 99 não encontrado.
+ */
+router.get('/alunos/:id/inscricoes', listarInscricoesDoAluno);
+
+/**
+ * @openapi
+ * /inscricoes/{id}:
+ *   delete:
+ *     summary: Cancela uma inscrição
+ *     description: >
+ *       Não apaga a inscrição: muda o status para CANCELADA e libera a vaga (vagasDisponiveis da sessão sobe 1).
+ *       Só funciona se a sessão ainda estiver ABERTA. Depois de cancelar, o aluno pode se inscrever de novo.
+ *     tags: [Inscrições]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Identificador da inscrição (inteiro positivo).
+ *         schema: { type: integer, minimum: 1, example: 1 }
+ *     responses:
+ *       200:
+ *         description: Inscrição cancelada (devolvida já com status CANCELADA).
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Inscricao' }
+ *             example:
+ *               id: 1
+ *               sessaoId: 1
+ *               alunoId: 3
+ *               status: CANCELADA
+ *               criadaEm: '2026-11-24T15:30:00'
+ *       400:
+ *         description: O id não é um inteiro positivo.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: REQUISICAO_INVALIDA
+ *               mensagem: Dados inválidos na requisição.
+ *               detalhes:
+ *                 - { campo: id, problema: deve ser um inteiro positivo }
+ *       404:
+ *         description: Não existe inscrição com esse id.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: INSCRICAO_NAO_ENCONTRADA
+ *               mensagem: Inscrição não encontrada.
+ *       422:
+ *         description: A inscrição já está cancelada ou a sessão não está ABERTA.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             examples:
+ *               jaCancelada:
+ *                 summary: Inscrição já cancelada
+ *                 value:
+ *                   erro: INSCRICAO_JA_CANCELADA
+ *                   mensagem: A inscrição já está cancelada.
+ *               sessaoNaoAberta:
+ *                 summary: Sessão que não está ABERTA
+ *                 value:
+ *                   erro: SESSAO_NAO_ABERTA
+ *                   mensagem: Só é possível cancelar inscrição em sessões com status ABERTA.
+ */
+router.delete('/inscricoes/:id', cancelarInscricao);
+
+/**
+ * @openapi
+ * /sessoes/{id}/inscricoes:
+ *   get:
+ *     summary: Lista os inscritos de uma sessão
+ *     description: >
+ *       O monitor vê quem vai à sessão: cada inscrição vem com o id, o aluno (id, nome e matrícula) e o status,
+ *       ordenadas pelo nome do aluno. O filtro de status é opcional. Sem inscritos, devolve uma lista vazia.
+ *     tags: [Inscrições]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Identificador da sessão (inteiro positivo).
+ *         schema: { type: integer, minimum: 1, example: 1 }
+ *       - in: query
+ *         name: status
+ *         description: Só inscrições com este status.
+ *         schema: { type: string, enum: [ATIVA, CANCELADA] }
+ *     responses:
+ *       200:
+ *         description: Lista de inscritos (pode ser vazia).
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   id: { type: integer, example: 1 }
+ *                   alunoId: { type: integer, example: 3 }
+ *                   nome: { type: string, example: Carla Mendes }
+ *                   matricula: { type: string, example: '20230003' }
+ *                   status: { type: string, enum: [ATIVA, CANCELADA], example: ATIVA }
+ *             example:
+ *               - id: 1
+ *                 alunoId: 3
+ *                 nome: Carla Mendes
+ *                 matricula: '20230003'
+ *                 status: ATIVA
+ *               - id: 2
+ *                 alunoId: 4
+ *                 nome: Diego Rocha
+ *                 matricula: '20240004'
+ *                 status: ATIVA
+ *       400:
+ *         description: O id não é um inteiro positivo ou o filtro de status é inválido.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: REQUISICAO_INVALIDA
+ *               mensagem: Dados inválidos na requisição.
+ *               detalhes:
+ *                 - campo: status
+ *                   problema: deve ser ATIVA ou CANCELADA
+ *       404:
+ *         description: Não existe sessão com esse id.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: SESSAO_NAO_ENCONTRADA
+ *               mensagem: Sessão não encontrada.
+ */
+router.get('/sessoes/:id/inscricoes', listarInscricoesDaSessao);
 
 export default router;

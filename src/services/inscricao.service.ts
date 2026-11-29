@@ -50,3 +50,52 @@ export async function criarInscricao(sessaoId: number, alunoId: number) {
     throw erro;
   }
 }
+
+// Lista as inscrições de um aluno, cada uma com a sessão (T17).
+export async function listarInscricoesDoAluno(alunoId: number) {
+  // O aluno existe?
+  const aluno = await alunoRepository.buscarAlunoPorId(alunoId);
+  if (!aluno) {
+    throw new ErroNegocio(404, 'ALUNO_NAO_ENCONTRADO', `Aluno ${alunoId} não encontrado.`);
+  }
+
+  return inscricaoRepository.listarInscricoesDoAluno(alunoId);
+}
+
+// Cancela uma inscrição (T15). Não apaga a linha: muda o status para CANCELADA.
+export async function cancelarInscricao(id: number) {
+  // 1. A inscrição existe?
+  const inscricao = await inscricaoRepository.buscarInscricaoPorId(id);
+  if (!inscricao) {
+    throw new ErroNegocio(404, 'INSCRICAO_NAO_ENCONTRADA', 'Inscrição não encontrada.');
+  }
+
+  // 2. Já está cancelada?
+  if (inscricao.status === 'CANCELADA') {
+    throw new ErroNegocio(422, 'INSCRICAO_JA_CANCELADA', 'A inscrição já está cancelada.');
+  }
+
+  // 3. A sessão ainda precisa estar ABERTA (não dá para cancelar em sessão concluída ou cancelada).
+  const sessao = await sessaoRepository.buscarSessaoPorId(inscricao.sessaoId);
+  if (!sessao || sessao.status !== 'ABERTA') {
+    throw new ErroNegocio(422, 'SESSAO_NAO_ABERTA', 'Só é possível cancelar inscrição em sessões com status ABERTA.');
+  }
+
+  // 4. Tudo certo: cancela. Se ninguém mais cancelou no meio do caminho, devolve a inscrição atualizada.
+  const cancelada = await inscricaoRepository.cancelarInscricao(id);
+  if (!cancelada) {
+    throw new ErroNegocio(422, 'INSCRICAO_JA_CANCELADA', 'A inscrição já está cancelada.');
+  }
+  return cancelada;
+}
+
+// Lista os inscritos de uma sessão (T16): é o que o monitor vê para saber quem vai à sessão.
+export async function listarInscricoesDaSessao(sessaoId: number, status?: string) {
+  // A sessão existe?
+  const sessao = await sessaoRepository.buscarSessaoPorId(sessaoId);
+  if (!sessao) {
+    throw new ErroNegocio(404, 'SESSAO_NAO_ENCONTRADA', 'Sessão não encontrada.');
+  }
+
+  return inscricaoRepository.listarInscricoesDaSessao(sessaoId, status);
+}
