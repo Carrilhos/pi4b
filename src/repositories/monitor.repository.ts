@@ -104,3 +104,10 @@ export async function inserirMonitor(alunoId: number, disciplinaIds: number[]) {
   );
   return resultado.rows[0].id;
 }
+
+// ---------- T13: ativar e desativar monitor ----------
+
+// Muda só o campo "ativo" do monitor.
+export async function atualizarAtivoMonitor(id: number, ativo: boolean) {
+  await pool.query('UPDATE monitor SET ativo = $1 WHERE id = $2', [ativo, id]);
+}

@@ -104,3 +104,29 @@ export async function criarMonitor(req: Request, res: Response, next: NextFuncti
     next(erro);
   }
 }
+
+// PUT /monitores/:id
+// Corpo: { "ativo": true } ou { "ativo": false }.
+export async function atualizarMonitor(req: Request, res: Response, next: NextFunction) {
+  try {
+    const texto = String(req.params.id);
+    const { ativo } = req.body ?? {};
+    const detalhes: Detalhe[] = [];
+
+    if (!ehIdValido(texto)) {
+      detalhes.push({ campo: 'id', problema: 'deve ser um inteiro positivo' });
+    }
+    if (typeof ativo !== 'boolean') {
+      detalhes.push({ campo: 'ativo', problema: 'obrigatório, deve ser true ou false' });
+    }
+
+    if (detalhes.length > 0) {
+      throw erroDeValidacao(detalhes);
+    }
+
+    const monitor = await monitorService.atualizarMonitor(Number(texto), ativo);
+    res.status(200).json(monitor);
+  } catch (erro) {
+    next(erro);
+  }
+}

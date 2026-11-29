@@ -56,3 +56,20 @@ export async function criarMonitor(alunoId: number, disciplinaIds: number[]) {
     throw erro;
   }
 }
+
+// Ativa ou desativa um monitor (PUT /monitores/{id}).
+// Decisão: as sessões ABERTAS de um monitor desativado NÃO são canceladas automaticamente,
+// para não prejudicar quem já se inscreveu. O que muda é a RN-A: o monitor inativo não cria
+// nem altera sessões. As sessões já abertas continuam existindo, recebendo inscrições e podendo
+// ser canceladas ou concluídas; quem decide é o coordenador.
+export async function atualizarMonitor(id: number, ativo: boolean) {
+  // 1. O monitor existe?
+  const monitor = await monitorRepository.buscarMonitorPorId(id);
+  if (!monitor) {
+    throw new ErroNegocio(404, 'MONITOR_NAO_ENCONTRADO', `Monitor ${id} não encontrado.`);
+  }
+
+  // 2. Grava e devolve o monitor completo.
+  await monitorRepository.atualizarAtivoMonitor(id, ativo);
+  return monitorRepository.buscarMonitorComDisciplinas(id);
+}

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { listarMonitores, buscarMonitor, criarMonitor } from '../controllers/monitor.controller';
+import { listarMonitores, buscarMonitor, criarMonitor, atualizarMonitor } from '../controllers/monitor.controller';
 
 // Liga cada URL à função do controller.
 // A documentação do Swagger fica no comentário @openapi logo acima de cada rota:
@@ -183,5 +183,67 @@ router.get('/monitores/:id', buscarMonitor);
  *               mensagem: O aluno já é monitor.
  */
 router.post('/monitores', criarMonitor);
+
+/**
+ * @openapi
+ * /monitores/{id}:
+ *   put:
+ *     summary: Ativa ou desativa um monitor
+ *     description: >
+ *       Muda o campo ativo do monitor. Monitor inativo não pode criar nem alterar sessões (RN-A).
+ *       As sessões ABERTAS de um monitor desativado não são canceladas automaticamente: continuam
+ *       existindo, recebendo inscrições e podendo ser canceladas ou concluídas. Assim os alunos já
+ *       inscritos não são prejudicados, e o coordenador decide o que fazer com cada sessão.
+ *     tags: [Monitores]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Identificador do monitor (inteiro positivo).
+ *         schema: { type: integer, minimum: 1, example: 1 }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [ativo]
+ *             properties:
+ *               ativo: { type: boolean, example: false }
+ *           example:
+ *             ativo: false
+ *     responses:
+ *       200:
+ *         description: Monitor atualizado.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Monitor' }
+ *             example:
+ *               id: 1
+ *               alunoId: 1
+ *               nome: Ana Souza
+ *               ativo: false
+ *               disciplinas: [1, 2]
+ *       400:
+ *         description: Id ou corpo com formato inválido (ativo precisa ser true ou false).
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: REQUISICAO_INVALIDA
+ *               mensagem: Dados inválidos na requisição.
+ *               detalhes:
+ *                 - campo: ativo
+ *                   problema: obrigatório, deve ser true ou false
+ *       404:
+ *         description: Não existe monitor com esse id.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: MONITOR_NAO_ENCONTRADO
+ *               mensagem: Monitor 99 não encontrado.
+ */
+router.put('/monitores/:id', atualizarMonitor);
 
 export default router;
