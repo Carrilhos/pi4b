@@ -15,6 +15,11 @@ function ehIdValido(texto: string) {
   return /^\d+$/.test(texto) && Number(texto) >= 1 && Number(texto) <= MAIOR_INTEGER;
 }
 
+// Número inteiro maior que zero e que cabe no INTEGER do Postgres.
+function ehInteiroPositivo(valor: unknown) {
+  return typeof valor === 'number' && Number.isInteger(valor) && valor > 0 && valor <= MAIOR_INTEGER;
+}
+
 // GET /monitores
 export async function listarMonitores(req: Request, res: Response, next: NextFunction) {
   try {
@@ -61,6 +66,65 @@ export async function buscarMonitor(req: Request, res: Response, next: NextFunct
     }
 
     const monitor = await monitorService.buscarMonitor(Number(texto));
+    res.status(200).json(monitor);
+  } catch (erro) {
+    next(erro);
+  }
+}
+
+// POST /monitores
+// Corpo: alunoId e disciplinaIds (lista com pelo menos uma disciplina, sem repetição).
+export async function criarMonitor(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { alunoId, disciplinaIds } = req.body ?? {};
+    const detalhes: Detalhe[] = [];
+
+    if (!ehInteiroPositivo(alunoId)) {
+      detalhes.push({ campo: 'alunoId', problema: 'obrigatório, deve ser um inteiro maior que zero' });
+    }
+
+    if (!Array.isArray(disciplinaIds) || disciplinaIds.length === 0 || !disciplinaIds.every(ehInteiroPositivo)) {
+      detalhes.push({
+        campo: 'disciplinaIds',
+        problema: 'obrigatório, lista com pelo menos uma disciplina (inteiros maiores que zero)',
+      });
+    } else if (new Set(disciplinaIds).size !== disciplinaIds.length) {
+      detalhes.push({ campo: 'disciplinaIds', problema: 'não pode ter ids repetidos' });
+    }
+
+    if (detalhes.length > 0) {
+      throw erroDeValidacao(detalhes);
+    }
+
+    const monitor = await monitorService.criarMonitor(alunoId, disciplinaIds);
+
+    // 201 Created + header Location apontando para o novo recurso.
+    res.status(201).location(`/monitores/${monitor!.id}`).json(monitor);
+  } catch (erro) {
+    next(erro);
+  }
+}
+
+// PUT /monitores/:id
+// Corpo: { "ativo": true } ou { "ativo": false }.
+export async function atualizarMonitor(req: Request, res: Response, next: NextFunction) {
+  try {
+    const texto = String(req.params.id);
+    const { ativo } = req.body ?? {};
+    const detalhes: Detalhe[] = [];
+
+    if (!ehIdValido(texto)) {
+      detalhes.push({ campo: 'id', problema: 'deve ser um inteiro positivo' });
+    }
+    if (typeof ativo !== 'boolean') {
+      detalhes.push({ campo: 'ativo', problema: 'obrigatório, deve ser true ou false' });
+    }
+
+    if (detalhes.length > 0) {
+      throw erroDeValidacao(detalhes);
+    }
+
+    const monitor = await monitorService.atualizarMonitor(Number(texto), ativo);
     res.status(200).json(monitor);
   } catch (erro) {
     next(erro);

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { listarMonitores, buscarMonitor } from '../controllers/monitor.controller';
+import { listarMonitores, buscarMonitor, criarMonitor, atualizarMonitor } from '../controllers/monitor.controller';
 
 // Liga cada URL à função do controller.
 // A documentação do Swagger fica no comentário @openapi logo acima de cada rota:
@@ -103,5 +103,147 @@ router.get('/monitores', listarMonitores);
  *               mensagem: Monitor 99 não encontrado.
  */
 router.get('/monitores/:id', buscarMonitor);
+
+/**
+ * @openapi
+ * /monitores:
+ *   post:
+ *     summary: Cadastra um monitor
+ *     description: >
+ *       Transforma um aluno em monitor e define as disciplinas que ele atende. O monitor nasce ativo.
+ *       O aluno e todas as disciplinas precisam existir, e o aluno não pode já ser monitor.
+ *     tags: [Monitores]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [alunoId, disciplinaIds]
+ *             properties:
+ *               alunoId: { type: integer, minimum: 1, example: 3 }
+ *               disciplinaIds:
+ *                 type: array
+ *                 minItems: 1
+ *                 items: { type: integer, minimum: 1 }
+ *                 example: [1, 2]
+ *           example:
+ *             alunoId: 3
+ *             disciplinaIds: [1, 2]
+ *     responses:
+ *       201:
+ *         description: Monitor cadastrado.
+ *         headers:
+ *           Location:
+ *             description: Endereço do monitor criado.
+ *             schema: { type: string, example: /monitores/3 }
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Monitor' }
+ *             example:
+ *               id: 3
+ *               alunoId: 3
+ *               nome: Carla Mendes
+ *               ativo: true
+ *               disciplinas: [1, 2]
+ *       400:
+ *         description: Corpo com formato inválido (todos os problemas são listados em detalhes).
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: REQUISICAO_INVALIDA
+ *               mensagem: Dados inválidos na requisição.
+ *               detalhes:
+ *                 - campo: disciplinaIds
+ *                   problema: obrigatório, lista com pelo menos uma disciplina (inteiros maiores que zero)
+ *       404:
+ *         description: Aluno ou disciplina não encontrado.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             examples:
+ *               aluno:
+ *                 summary: Aluno inexistente
+ *                 value:
+ *                   erro: ALUNO_NAO_ENCONTRADO
+ *                   mensagem: Aluno 99 não encontrado.
+ *               disciplina:
+ *                 summary: Disciplina inexistente
+ *                 value:
+ *                   erro: DISCIPLINA_NAO_ENCONTRADA
+ *                   mensagem: Disciplina 99 não encontrada.
+ *       409:
+ *         description: O aluno já é monitor.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: ALUNO_JA_E_MONITOR
+ *               mensagem: O aluno já é monitor.
+ */
+router.post('/monitores', criarMonitor);
+
+/**
+ * @openapi
+ * /monitores/{id}:
+ *   put:
+ *     summary: Ativa ou desativa um monitor
+ *     description: >
+ *       Muda o campo ativo do monitor. Monitor inativo não pode criar nem alterar sessões (RN-A).
+ *       As sessões ABERTAS de um monitor desativado não são canceladas automaticamente: continuam
+ *       existindo, recebendo inscrições e podendo ser canceladas ou concluídas. Assim os alunos já
+ *       inscritos não são prejudicados, e o coordenador decide o que fazer com cada sessão.
+ *     tags: [Monitores]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Identificador do monitor (inteiro positivo).
+ *         schema: { type: integer, minimum: 1, example: 1 }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [ativo]
+ *             properties:
+ *               ativo: { type: boolean, example: false }
+ *           example:
+ *             ativo: false
+ *     responses:
+ *       200:
+ *         description: Monitor atualizado.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Monitor' }
+ *             example:
+ *               id: 1
+ *               alunoId: 1
+ *               nome: Ana Souza
+ *               ativo: false
+ *               disciplinas: [1, 2]
+ *       400:
+ *         description: Id ou corpo com formato inválido (ativo precisa ser true ou false).
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: REQUISICAO_INVALIDA
+ *               mensagem: Dados inválidos na requisição.
+ *               detalhes:
+ *                 - campo: ativo
+ *                   problema: obrigatório, deve ser true ou false
+ *       404:
+ *         description: Não existe monitor com esse id.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: MONITOR_NAO_ENCONTRADO
+ *               mensagem: Monitor 99 não encontrado.
+ */
+router.put('/monitores/:id', atualizarMonitor);
 
 export default router;

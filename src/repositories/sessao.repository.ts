@@ -32,7 +32,7 @@ export type FiltrosSessao = {
 };
 
 // to_char pra data vir como texto e não como Date (evita problema de fuso)
-const CONSULTA_BASE = `
+export const CONSULTA_BASE = `
   SELECT s.id,
          s.monitor_id    AS "monitorId",
          a.nome          AS "monitorNome",

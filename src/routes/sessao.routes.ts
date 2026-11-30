@@ -1,5 +1,12 @@
 import { Router } from 'express';
-import { criarSessao, listarSessoes, buscarSessao, atualizarSessao } from '../controllers/sessao.controller';
+import {
+  criarSessao,
+  listarSessoes,
+  buscarSessao,
+  atualizarSessao,
+  cancelarSessao,
+  concluirSessao,
+} from '../controllers/sessao.controller';
 
 // Liga cada URL à função do controller.
 // A documentação do Swagger fica no comentário @openapi logo acima de cada rota:
@@ -326,5 +333,137 @@ router.get('/sessoes/:id', buscarSessao);
  *                   mensagem: O monitor está inativo e não pode criar sessões.
  */
 router.put('/sessoes/:id', atualizarSessao);
+
+/**
+ * @openapi
+ * /sessoes/{id}:
+ *   delete:
+ *     summary: Cancela uma sessão de monitoria
+ *     description: >
+ *       Não apaga a sessão: muda o status para CANCELADA. Só sessões ABERTAS podem ser canceladas.
+ *       As inscrições continuam no banco e o horário do monitor fica livre para outra sessão.
+ *     tags: [Sessões]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Identificador da sessão (inteiro positivo).
+ *         schema: { type: integer, minimum: 1, example: 1 }
+ *     responses:
+ *       200:
+ *         description: Sessão cancelada (devolvida já com status CANCELADA).
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Sessao' }
+ *             example:
+ *               id: 1
+ *               monitorId: 1
+ *               monitorNome: Ana Souza
+ *               disciplinaId: 1
+ *               disciplinaNome: Banco de Dados
+ *               inicio: '2026-11-20T14:00:00'
+ *               fim: '2026-11-20T15:30:00'
+ *               local: Sala 204, Bloco C
+ *               vagas: 10
+ *               vagasDisponiveis: 10
+ *               status: CANCELADA
+ *       400:
+ *         description: O id não é um inteiro positivo.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: REQUISICAO_INVALIDA
+ *               mensagem: Dados inválidos na requisição.
+ *               detalhes:
+ *                 - { campo: id, problema: deve ser um inteiro positivo }
+ *       404:
+ *         description: Não existe sessão com esse id.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: SESSAO_NAO_ENCONTRADA
+ *               mensagem: Sessão não encontrada.
+ *       422:
+ *         description: A sessão não está ABERTA.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: SESSAO_NAO_ABERTA
+ *               mensagem: Só é possível cancelar sessões com status ABERTA.
+ */
+router.delete('/sessoes/:id', cancelarSessao);
+
+/**
+ * @openapi
+ * /sessoes/{id}/concluir:
+ *   put:
+ *     summary: Conclui uma sessão de monitoria
+ *     description: >
+ *       Muda o status para CONCLUIDA. Só sessões ABERTAS, e só depois do horário de fim.
+ *       A avaliação da sessão depende de ela estar concluída.
+ *     tags: [Sessões]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Identificador da sessão (inteiro positivo).
+ *         schema: { type: integer, minimum: 1, example: 1 }
+ *     responses:
+ *       200:
+ *         description: Sessão concluída (devolvida já com status CONCLUIDA).
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Sessao' }
+ *             example:
+ *               id: 1
+ *               monitorId: 1
+ *               monitorNome: Ana Souza
+ *               disciplinaId: 1
+ *               disciplinaNome: Banco de Dados
+ *               inicio: '2026-11-20T14:00:00'
+ *               fim: '2026-11-20T15:30:00'
+ *               local: Sala 204, Bloco C
+ *               vagas: 10
+ *               vagasDisponiveis: 10
+ *               status: CONCLUIDA
+ *       400:
+ *         description: O id não é um inteiro positivo.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: REQUISICAO_INVALIDA
+ *               mensagem: Dados inválidos na requisição.
+ *               detalhes:
+ *                 - { campo: id, problema: deve ser um inteiro positivo }
+ *       404:
+ *         description: Não existe sessão com esse id.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: SESSAO_NAO_ENCONTRADA
+ *               mensagem: Sessão não encontrada.
+ *       422:
+ *         description: A sessão não está ABERTA ou ainda não terminou.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             examples:
+ *               naoAberta:
+ *                 summary: Sessão que não está ABERTA
+ *                 value:
+ *                   erro: SESSAO_NAO_ABERTA
+ *                   mensagem: Só é possível concluir sessões com status ABERTA.
+ *               naoTerminou:
+ *                 summary: Sessão que ainda não terminou
+ *                 value:
+ *                   erro: SESSAO_NAO_TERMINOU
+ *                   mensagem: A sessão só pode ser concluída depois do horário de fim.
+ */
+router.put('/sessoes/:id/concluir', concluirSessao);
 
 export default router;
