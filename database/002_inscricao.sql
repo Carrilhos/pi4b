@@ -1,6 +1,5 @@
--- 002_inscricao.sql (tarefa T04)
--- Cria a tabela de inscrições dos alunos nas sessões.
--- Script só com CREATE: pode ser executado uma vez, sem apagar os dados existentes.
+-- 002_inscricao.sql: tabela de inscrições
+-- só tem CREATE, roda uma vez no banco sem apagar nada
 
 CREATE TABLE IF NOT EXISTS inscricao (
   id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -11,8 +10,7 @@ CREATE TABLE IF NOT EXISTS inscricao (
   CONSTRAINT inscricao_status_valido CHECK (status IN ('ATIVA', 'CANCELADA'))
 );
 
--- Índice único parcial: o mesmo aluno não pode ter duas inscrições ATIVAS na mesma sessão,
--- mas depois de cancelar (status CANCELADA) ele pode se inscrever de novo.
+-- só vale para ATIVA, assim o aluno pode se inscrever de novo depois de cancelar
 CREATE UNIQUE INDEX IF NOT EXISTS inscricao_unica_ativa
   ON inscricao (sessao_id, aluno_id)
   WHERE status = 'ATIVA';

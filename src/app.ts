@@ -6,7 +6,7 @@ import academicoRoutes from './routes/academico.routes';
 import monitorRoutes from './routes/monitor.routes';
 import avaliacaoRoutes from './routes/avaliacao.routes';
 import { especificacao } from './swagger';
-import { tratarErros } from './erros';
+import { ErroNegocio, tratarErros } from './erros';
 
 const app = express();
 
@@ -23,6 +23,11 @@ app.get('/docs.json', (req, res) => {
   res.json(especificacao);
 });
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(especificacao));
+
+// nenhuma rota acima atendeu: 404 no formato padrão de erro
+app.use((req, res, next) => {
+  next(new ErroNegocio(404, 'ROTA_NAO_ENCONTRADA', `Rota ${req.method} ${req.path} não encontrada.`));
+});
 
 // tem que ficar por último
 app.use(tratarErros);

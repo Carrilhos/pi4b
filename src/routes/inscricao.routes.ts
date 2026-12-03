@@ -6,8 +6,6 @@ import {
   cancelarInscricao,
 } from '../controllers/inscricao.controller';
 
-// Liga cada URL à função do controller.
-// A documentação do Swagger fica no comentário @openapi logo acima de cada rota.
 const router = Router();
 
 /**
@@ -16,15 +14,15 @@ const router = Router();
  *   post:
  *     summary: Inscreve um aluno em uma sessão
  *     description: >
- *       Cria uma inscrição ATIVA. A sessão precisa estar ABERTA e ter vaga, o aluno não pode ser o
- *       monitor da sessão nem já estar inscrito. Enquanto não há login, o alunoId vem no corpo.
+ *       Cria uma inscrição ATIVA. A sessão precisa estar ABERTA, não pode ter terminado e precisa ter vaga;
+ *       o aluno não pode ser o monitor da sessão nem já estar inscrito. Enquanto não há login, o alunoId vem no corpo.
  *     tags: [Inscrições]
  *     parameters:
  *       - in: path
  *         name: id
  *         required: true
- *         description: Identificador da sessão (inteiro positivo).
- *         schema: { type: integer, minimum: 1, example: 1 }
+ *         description: Identificador da sessão (inteiro entre 1 e 2147483647).
+ *         schema: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
  *     requestBody:
  *       required: true
  *       content:
@@ -33,7 +31,7 @@ const router = Router();
  *             type: object
  *             required: [alunoId]
  *             properties:
- *               alunoId: { type: integer, minimum: 1, example: 3 }
+ *               alunoId: { type: integer, minimum: 1, maximum: 2147483647, example: 3 }
  *           example:
  *             alunoId: 3
  *     responses:
@@ -58,7 +56,7 @@ const router = Router();
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
  *                 - campo: alunoId
- *                   problema: obrigatório, deve ser um inteiro maior que zero
+ *                   problema: obrigatório, deve ser um inteiro entre 1 e 2147483647
  *       404:
  *         description: Sessão ou aluno não encontrado.
  *         content:
@@ -102,11 +100,18 @@ const router = Router();
  *                 value:
  *                   erro: SESSAO_NAO_ABERTA
  *                   mensagem: Só é possível se inscrever em sessões com status ABERTA.
+ *               jaTerminou:
+ *                 summary: Sessão cujo horário de fim já passou
+ *                 value:
+ *                   erro: SESSAO_JA_TERMINOU
+ *                   mensagem: Não é possível se inscrever em uma sessão que já terminou.
  *               monitor:
  *                 summary: Aluno é o monitor da sessão
  *                 value:
  *                   erro: MONITOR_NA_PROPRIA_SESSAO
  *                   mensagem: O monitor da sessão não pode se inscrever nela.
+ *       413:
+ *         $ref: '#/components/responses/CorpoMuitoGrande'
  */
 router.post('/sessoes/:id/inscricoes', criarInscricao);
 
@@ -123,8 +128,8 @@ router.post('/sessoes/:id/inscricoes', criarInscricao);
  *       - in: path
  *         name: id
  *         required: true
- *         description: Identificador do aluno (inteiro positivo).
- *         schema: { type: integer, minimum: 1, example: 3 }
+ *         description: Identificador do aluno (inteiro entre 1 e 2147483647).
+ *         schema: { type: integer, minimum: 1, maximum: 2147483647, example: 3 }
  *     responses:
  *       200:
  *         description: Lista de inscrições do aluno (pode ser vazia).
@@ -157,7 +162,7 @@ router.post('/sessoes/:id/inscricoes', criarInscricao);
  *                   vagasDisponiveis: 9
  *                   status: ABERTA
  *       400:
- *         description: O id não é um inteiro positivo.
+ *         description: O id não é um inteiro entre 1 e 2147483647.
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/Erro' }
@@ -165,7 +170,7 @@ router.post('/sessoes/:id/inscricoes', criarInscricao);
  *               erro: REQUISICAO_INVALIDA
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
- *                 - { campo: id, problema: deve ser um inteiro positivo }
+ *                 - { campo: id, problema: deve ser um inteiro entre 1 e 2147483647 }
  *       404:
  *         description: Não existe aluno com esse id.
  *         content:
@@ -190,8 +195,8 @@ router.get('/alunos/:id/inscricoes', listarInscricoesDoAluno);
  *       - in: path
  *         name: id
  *         required: true
- *         description: Identificador da inscrição (inteiro positivo).
- *         schema: { type: integer, minimum: 1, example: 1 }
+ *         description: Identificador da inscrição (inteiro entre 1 e 2147483647).
+ *         schema: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
  *     responses:
  *       200:
  *         description: Inscrição cancelada (devolvida já com status CANCELADA).
@@ -205,7 +210,7 @@ router.get('/alunos/:id/inscricoes', listarInscricoesDoAluno);
  *               status: CANCELADA
  *               criadaEm: '2026-11-24T15:30:00'
  *       400:
- *         description: O id não é um inteiro positivo.
+ *         description: O id não é um inteiro entre 1 e 2147483647.
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/Erro' }
@@ -213,7 +218,7 @@ router.get('/alunos/:id/inscricoes', listarInscricoesDoAluno);
  *               erro: REQUISICAO_INVALIDA
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
- *                 - { campo: id, problema: deve ser um inteiro positivo }
+ *                 - { campo: id, problema: deve ser um inteiro entre 1 e 2147483647 }
  *       404:
  *         description: Não existe inscrição com esse id.
  *         content:
@@ -254,8 +259,8 @@ router.delete('/inscricoes/:id', cancelarInscricao);
  *       - in: path
  *         name: id
  *         required: true
- *         description: Identificador da sessão (inteiro positivo).
- *         schema: { type: integer, minimum: 1, example: 1 }
+ *         description: Identificador da sessão (inteiro entre 1 e 2147483647).
+ *         schema: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
  *       - in: query
  *         name: status
  *         description: Só inscrições com este status.
@@ -287,7 +292,7 @@ router.delete('/inscricoes/:id', cancelarInscricao);
  *                 matricula: '20240004'
  *                 status: ATIVA
  *       400:
- *         description: O id não é um inteiro positivo ou o filtro de status é inválido.
+ *         description: O id não é um inteiro entre 1 e 2147483647 ou o filtro de status é inválido.
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/Erro' }

@@ -9,8 +9,10 @@ export const especificacao = swaggerJsdoc({
       version: '1.0.0',
       description:
         'API REST da Plataforma de Monitorias Acadêmicas (UCPel - ADS). ' +
-        'Permite cadastrar e consultar sessões de monitoria. ' +
-        'Datas sempre no formato YYYY-MM-DDTHH:MM:SS, sem fuso horário.',
+        'Módulo Acadêmico (alunos e disciplinas) e Módulo Monitorias (monitores, sessões, inscrições e avaliações). ' +
+        'Datas sempre no formato YYYY-MM-DDTHH:MM:SS, sem fuso horário (hora local de Pelotas). ' +
+        'Todos os erros seguem o formato do schema Erro. Além dos listados em cada rota: ' +
+        'rota inexistente devolve 404 ROTA_NAO_ENCONTRADA, e corpo maior que 100 KB devolve 413 CORPO_MUITO_GRANDE.',
     },
     // schemas usados nas rotas via $ref
     components: {
@@ -29,8 +31,8 @@ export const especificacao = swaggerJsdoc({
             vagas: { type: 'integer', example: 10 },
             vagasDisponiveis: {
               type: 'integer',
-              example: 10,
-              description: 'Por enquanto é igual a vagas (as inscrições ainda não existem).',
+              example: 8,
+              description: 'Vagas menos as inscrições ATIVAS da sessão.',
             },
             status: { type: 'string', enum: ['ABERTA', 'CANCELADA', 'CONCLUIDA'], example: 'ABERTA' },
           },
@@ -39,8 +41,20 @@ export const especificacao = swaggerJsdoc({
           type: 'object',
           required: ['monitorId', 'disciplinaId', 'inicio', 'fim', 'local', 'vagas'],
           properties: {
-            monitorId: { type: 'integer', minimum: 1, example: 1 },
-            disciplinaId: { type: 'integer', minimum: 1, example: 1 },
+            monitorId: {
+              type: 'integer',
+              minimum: 1,
+              maximum: 2147483647,
+              example: 1,
+              description: 'No PUT, precisa ser o mesmo monitor da sessão (não pode ser trocado).',
+            },
+            disciplinaId: {
+              type: 'integer',
+              minimum: 1,
+              maximum: 2147483647,
+              example: 1,
+              description: 'No PUT, precisa ser a mesma disciplina da sessão (não pode ser trocada).',
+            },
             inicio: {
               type: 'string',
               pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$',
@@ -54,7 +68,7 @@ export const especificacao = swaggerJsdoc({
               description: 'Deve ser maior que inicio.',
             },
             local: { type: 'string', maxLength: 100, example: 'Sala 204, Bloco C' },
-            vagas: { type: 'integer', minimum: 1, example: 10 },
+            vagas: { type: 'integer', minimum: 1, maximum: 2147483647, example: 10 },
           },
         },
         Erro: {
@@ -69,7 +83,7 @@ export const especificacao = swaggerJsdoc({
                 type: 'object',
                 properties: {
                   campo: { type: 'string', example: 'vagas' },
-                  problema: { type: 'string', example: 'deve ser um inteiro maior que zero' },
+                  problema: { type: 'string', example: 'deve ser um inteiro entre 1 e 2147483647' },
                 },
               },
             },
@@ -110,6 +124,21 @@ export const especificacao = swaggerJsdoc({
             nome: { type: 'string', example: 'Ana Souza' },
             ativo: { type: 'boolean', example: true },
             disciplinas: { type: 'array', items: { type: 'integer' }, example: [1, 2] },
+          },
+        },
+      },
+      // respostas repetidas em várias rotas
+      responses: {
+        CorpoMuitoGrande: {
+          description: 'O corpo da requisição passou do limite de 100 KB.',
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/Erro' },
+              example: {
+                erro: 'CORPO_MUITO_GRANDE',
+                mensagem: 'O corpo da requisição passou do limite de 100 KB.',
+              },
+            },
           },
         },
       },

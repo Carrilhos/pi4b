@@ -1,9 +1,6 @@
 import { Router } from 'express';
 import { listarDisciplinas, listarAlunos } from '../controllers/academico.controller';
 
-// Rotas do módulo Acadêmico (disciplinas e alunos).
-// A documentação do Swagger fica no comentário @openapi logo acima de cada rota:
-// ao alterar uma rota, atualize o comentário dela na mesma alteração.
 const router = Router();
 
 /**

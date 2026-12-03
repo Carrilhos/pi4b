@@ -1,6 +1,5 @@
 import { pool } from '../db';
 
-// Devolve o monitor com o id informado, ou undefined se não existir.
 export async function buscarMonitorPorId(id: number) {
   const resultado = await pool.query<{ id: number; ativo: boolean }>(
     'SELECT id, ativo FROM monitor WHERE id = $1',
@@ -9,7 +8,7 @@ export async function buscarMonitorPorId(id: number) {
   return resultado.rows[0];
 }
 
-// RN1: verifica se existe o par (monitor, disciplina) em monitor_disciplina.
+// RN1: o monitor atende a disciplina?
 export async function monitorAtendeDisciplina(monitorId: number, disciplinaId: number) {
   const resultado = await pool.query(
     'SELECT 1 FROM monitor_disciplina WHERE monitor_id = $1 AND disciplina_id = $2',
@@ -18,9 +17,6 @@ export async function monitorAtendeDisciplina(monitorId: number, disciplinaId: n
   return resultado.rows.length > 0;
 }
 
-// ---------- T11: listagem e detalhe de monitores ----------
-
-// Monitor como a API devolve (camelCase), com os ids das disciplinas que atende.
 export type Monitor = {
   id: number;
   alunoId: number;
@@ -29,14 +25,12 @@ export type Monitor = {
   disciplinas: number[];
 };
 
-// Filtros opcionais do GET /monitores.
 export type FiltrosMonitor = {
   disciplina?: number;
   ativo?: boolean;
 };
 
-// Consulta base: junta monitor e aluno (para o nome) e reúne os ids das disciplinas em uma lista.
-// Se o monitor não atende nenhuma disciplina, a lista vem vazia.
+// COALESCE pra vir [] em vez de null quando o monitor não tem disciplina
 const CONSULTA_MONITOR = `
   SELECT m.id,
          m.aluno_id AS "alunoId",
@@ -52,12 +46,10 @@ const CONSULTA_MONITOR = `
   JOIN aluno a ON a.id = m.aluno_id
 `;
 
-// Lista os monitores aplicando só os filtros que vieram preenchidos, ordenados pelo nome.
 export async function listarMonitores(filtros: FiltrosMonitor) {
   const condicoes: string[] = [];
   const valores: (number | boolean)[] = [];
 
-  // Para cada filtro: guarda o valor e usa a posição dele ($1, $2...) na condição.
   if (filtros.disciplina !== undefined) {
     valores.push(filtros.disciplina);
     condicoes.push(
@@ -74,23 +66,17 @@ export async function listarMonitores(filtros: FiltrosMonitor) {
   return resultado.rows;
 }
 
-// Busca um monitor completo pelo id. Devolve undefined se não existir.
 export async function buscarMonitorComDisciplinas(id: number) {
   const resultado = await pool.query<Monitor>(CONSULTA_MONITOR + ' WHERE m.id = $1', [id]);
   return resultado.rows[0];
 }
 
-// ---------- T12: cadastro de monitor ----------
-
-// Devolve o monitor ligado a este aluno, ou undefined se o aluno ainda não é monitor.
 export async function buscarMonitorPorAlunoId(alunoId: number) {
   const resultado = await pool.query<{ id: number }>('SELECT id FROM monitor WHERE aluno_id = $1', [alunoId]);
   return resultado.rows[0];
 }
 
-// Cria o monitor e liga as disciplinas a ele em UM ÚNICO comando SQL.
-// Como é um comando só, ou grava tudo ou não grava nada (não sobra monitor sem disciplina).
-// O monitor nasce ativo (DEFAULT TRUE da tabela). Devolve o id do novo monitor.
+// monitor e disciplinas no mesmo comando: ou grava tudo ou nada
 export async function inserirMonitor(alunoId: number, disciplinaIds: number[]) {
   const resultado = await pool.query<{ id: number }>(
     `WITH novo AS (
@@ -105,9 +91,6 @@ export async function inserirMonitor(alunoId: number, disciplinaIds: number[]) {
   return resultado.rows[0].id;
 }
 
-// ---------- T13: ativar e desativar monitor ----------
-
-// Muda só o campo "ativo" do monitor.
 export async function atualizarAtivoMonitor(id: number, ativo: boolean) {
   await pool.query('UPDATE monitor SET ativo = $1 WHERE id = $2', [ativo, id]);
 }
