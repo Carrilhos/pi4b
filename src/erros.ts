@@ -39,6 +39,25 @@ export function tratarErros(err: any, req: Request, res: Response, next: NextFun
     return;
   }
 
+  // corpo maior que o limite do express.json (100 KB)
+  if (err.type === 'entity.too.large') {
+    res.status(413).json({
+      erro: 'CORPO_MUITO_GRANDE',
+      mensagem: 'O corpo da requisição passou do limite de 100 KB.',
+    });
+    return;
+  }
+
+  // outros erros ao ler a requisição (encoding inválido, URL tipo /sessoes/%E0...)
+  if (err.status >= 400 && err.status < 500) {
+    res.status(400).json({
+      erro: 'REQUISICAO_INVALIDA',
+      mensagem: 'Dados inválidos na requisição.',
+      detalhes: [{ campo: 'requisicao', problema: 'não foi possível ler a requisição' }],
+    });
+    return;
+  }
+
   // 23P01 = constraint sessao_sem_sobreposicao, caso duas requisições cheguem ao mesmo tempo
   if (err.code === '23P01') {
     res.status(409).json({

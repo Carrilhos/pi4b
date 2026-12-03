@@ -8,9 +8,7 @@ import {
   concluirSessao,
 } from '../controllers/sessao.controller';
 
-// Liga cada URL à função do controller.
-// A documentação do Swagger fica no comentário @openapi logo acima de cada rota:
-// ao alterar uma rota, atualize o comentário dela na mesma alteração.
+// a documentação do Swagger fica nos comentários @openapi de cada rota, atualizar junto quando mudar a rota
 const router = Router();
 
 /**
@@ -26,7 +24,7 @@ const router = Router();
  *       - in: query
  *         name: disciplina
  *         description: Id da disciplina.
- *         schema: { type: integer, minimum: 1, example: 1 }
+ *         schema: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
  *       - in: query
  *         name: status
  *         description: Situação da sessão.
@@ -53,7 +51,7 @@ const router = Router();
  *                 fim: '2026-11-20T15:30:00'
  *                 local: Sala 204, Bloco C
  *                 vagas: 10
- *                 vagasDisponiveis: 10
+ *                 vagasDisponiveis: 8
  *                 status: ABERTA
  *       400:
  *         description: Algum filtro tem valor inválido.
@@ -164,6 +162,8 @@ router.get('/sessoes', listarSessoes);
  *                 value:
  *                   erro: MONITOR_INATIVO
  *                   mensagem: O monitor está inativo e não pode criar sessões.
+ *       413:
+ *         $ref: '#/components/responses/CorpoMuitoGrande'
  */
 router.post('/sessoes', criarSessao);
 
@@ -178,8 +178,8 @@ router.post('/sessoes', criarSessao);
  *       - in: path
  *         name: id
  *         required: true
- *         description: Identificador da sessão (inteiro positivo).
- *         schema: { type: integer, minimum: 1, example: 1 }
+ *         description: Identificador da sessão (inteiro entre 1 e 2147483647).
+ *         schema: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
  *     responses:
  *       200:
  *         description: Sessão encontrada.
@@ -199,7 +199,7 @@ router.post('/sessoes', criarSessao);
  *               vagasDisponiveis: 10
  *               status: ABERTA
  *       400:
- *         description: O id não é um inteiro positivo.
+ *         description: O id não é um inteiro entre 1 e 2147483647.
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/Erro' }
@@ -207,7 +207,7 @@ router.post('/sessoes', criarSessao);
  *               erro: REQUISICAO_INVALIDA
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
- *                 - { campo: id, problema: deve ser um inteiro positivo }
+ *                 - { campo: id, problema: deve ser um inteiro entre 1 e 2147483647 }
  *       404:
  *         description: Não existe sessão com esse id.
  *         content:
@@ -225,16 +225,17 @@ router.get('/sessoes/:id', buscarSessao);
  *   put:
  *     summary: Altera uma sessão de monitoria
  *     description: >
- *       Altera horário, local e vagas de uma sessão ABERTA. O corpo é o mesmo do POST /sessoes
- *       e as regras do monitor (ativo, atende a disciplina, sem horário sobreposto) são conferidas de novo;
+ *       Altera horário, local e vagas de uma sessão ABERTA. O corpo é o mesmo do POST /sessoes, mas
+ *       monitorId e disciplinaId precisam ser os da sessão (não podem ser trocados; para isso, cancele e crie outra).
+ *       As regras do monitor (ativo, atende a disciplina, sem horário sobreposto) são conferidas de novo;
  *       a própria sessão não conta como conflito. As vagas não podem ficar abaixo do número de inscrições ativas.
  *     tags: [Sessões]
  *     parameters:
  *       - in: path
  *         name: id
  *         required: true
- *         description: Identificador da sessão (inteiro positivo).
- *         schema: { type: integer, minimum: 1, example: 1 }
+ *         description: Identificador da sessão (inteiro entre 1 e 2147483647).
+ *         schema: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
  *     requestBody:
  *       required: true
  *       content:
@@ -263,7 +264,7 @@ router.get('/sessoes/:id', buscarSessao);
  *               fim: '2026-11-20T17:30:00'
  *               local: Sala 101, Bloco A
  *               vagas: 15
- *               vagasDisponiveis: 15
+ *               vagasDisponiveis: 13
  *               status: ABERTA
  *       400:
  *         description: Id ou corpo com formato inválido (todos os problemas do corpo são listados em detalhes).
@@ -275,28 +276,15 @@ router.get('/sessoes/:id', buscarSessao);
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
  *                 - campo: vagas
- *                   problema: obrigatório, deve ser um inteiro maior que zero
+ *                   problema: obrigatório, deve ser um inteiro entre 1 e 2147483647
  *       404:
- *         description: Sessão, monitor ou disciplina não encontrado.
+ *         description: Não existe sessão com esse id.
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/Erro' }
- *             examples:
- *               sessao:
- *                 summary: Sessão inexistente
- *                 value:
- *                   erro: SESSAO_NAO_ENCONTRADA
- *                   mensagem: Sessão não encontrada.
- *               monitor:
- *                 summary: Monitor inexistente
- *                 value:
- *                   erro: MONITOR_NAO_ENCONTRADO
- *                   mensagem: Monitor 99 não encontrado.
- *               disciplina:
- *                 summary: Disciplina inexistente
- *                 value:
- *                   erro: DISCIPLINA_NAO_ENCONTRADA
- *                   mensagem: Disciplina 99 não encontrada.
+ *             example:
+ *               erro: SESSAO_NAO_ENCONTRADA
+ *               mensagem: Sessão não encontrada.
  *       409:
  *         description: O monitor já tem outra sessão nesse horário (RN2).
  *         content:
@@ -316,6 +304,11 @@ router.get('/sessoes/:id', buscarSessao);
  *                 value:
  *                   erro: SESSAO_NAO_ABERTA
  *                   mensagem: Só é possível alterar sessões com status ABERTA.
+ *               naoAlteravel:
+ *                 summary: Tentou trocar o monitor ou a disciplina
+ *                 value:
+ *                   erro: CAMPO_NAO_ALTERAVEL
+ *                   mensagem: O monitor e a disciplina de uma sessão não podem ser alterados. Cancele a sessão e crie outra.
  *               vagas:
  *                 summary: Vagas abaixo das inscrições ativas
  *                 value:
@@ -331,6 +324,8 @@ router.get('/sessoes/:id', buscarSessao);
  *                 value:
  *                   erro: MONITOR_INATIVO
  *                   mensagem: O monitor está inativo e não pode criar sessões.
+ *       413:
+ *         $ref: '#/components/responses/CorpoMuitoGrande'
  */
 router.put('/sessoes/:id', atualizarSessao);
 
@@ -347,8 +342,8 @@ router.put('/sessoes/:id', atualizarSessao);
  *       - in: path
  *         name: id
  *         required: true
- *         description: Identificador da sessão (inteiro positivo).
- *         schema: { type: integer, minimum: 1, example: 1 }
+ *         description: Identificador da sessão (inteiro entre 1 e 2147483647).
+ *         schema: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
  *     responses:
  *       200:
  *         description: Sessão cancelada (devolvida já com status CANCELADA).
@@ -368,7 +363,7 @@ router.put('/sessoes/:id', atualizarSessao);
  *               vagasDisponiveis: 10
  *               status: CANCELADA
  *       400:
- *         description: O id não é um inteiro positivo.
+ *         description: O id não é um inteiro entre 1 e 2147483647.
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/Erro' }
@@ -376,7 +371,7 @@ router.put('/sessoes/:id', atualizarSessao);
  *               erro: REQUISICAO_INVALIDA
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
- *                 - { campo: id, problema: deve ser um inteiro positivo }
+ *                 - { campo: id, problema: deve ser um inteiro entre 1 e 2147483647 }
  *       404:
  *         description: Não existe sessão com esse id.
  *         content:
@@ -409,8 +404,8 @@ router.delete('/sessoes/:id', cancelarSessao);
  *       - in: path
  *         name: id
  *         required: true
- *         description: Identificador da sessão (inteiro positivo).
- *         schema: { type: integer, minimum: 1, example: 1 }
+ *         description: Identificador da sessão (inteiro entre 1 e 2147483647).
+ *         schema: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
  *     responses:
  *       200:
  *         description: Sessão concluída (devolvida já com status CONCLUIDA).
@@ -430,7 +425,7 @@ router.delete('/sessoes/:id', cancelarSessao);
  *               vagasDisponiveis: 10
  *               status: CONCLUIDA
  *       400:
- *         description: O id não é um inteiro positivo.
+ *         description: O id não é um inteiro entre 1 e 2147483647.
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/Erro' }
@@ -438,7 +433,7 @@ router.delete('/sessoes/:id', cancelarSessao);
  *               erro: REQUISICAO_INVALIDA
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
- *                 - { campo: id, problema: deve ser um inteiro positivo }
+ *                 - { campo: id, problema: deve ser um inteiro entre 1 e 2147483647 }
  *       404:
  *         description: Não existe sessão com esse id.
  *         content:

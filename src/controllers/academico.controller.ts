@@ -5,7 +5,6 @@ import * as academicoService from '../services/academico.service';
 export async function listarDisciplinas(req: Request, res: Response, next: NextFunction) {
   try {
     const disciplinas = await academicoService.listarDisciplinas();
-    // Sem resultados devolve [] com 200: uma lista vazia não é um erro.
     res.status(200).json(disciplinas);
   } catch (erro) {
     next(erro);

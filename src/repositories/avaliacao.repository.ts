@@ -1,6 +1,5 @@
 import { pool } from '../db';
 
-// Avaliação como a API devolve (camelCase). O comentário é null quando o aluno não escreve nada.
 export type Avaliacao = {
   id: number;
   inscricaoId: number;
@@ -9,7 +8,6 @@ export type Avaliacao = {
   criadaEm: string;
 };
 
-// Uma linha do relatório: média e quantidade de avaliações de um monitor em uma disciplina.
 export type LinhaRelatorio = {
   monitorId: number;
   monitorNome: string;
@@ -19,7 +17,6 @@ export type LinhaRelatorio = {
   quantidade: number;
 };
 
-// Campos devolvidos ao cliente, com a data em texto (sem objeto Date).
 const CAMPOS_AVALIACAO = `
   id,
   inscricao_id AS "inscricaoId",
@@ -28,7 +25,6 @@ const CAMPOS_AVALIACAO = `
   to_char(criada_em, 'YYYY-MM-DD"T"HH24:MI:SS') AS "criadaEm"
 `;
 
-// Devolve a avaliação desta inscrição, ou undefined se ela ainda não foi avaliada.
 export async function buscarAvaliacaoPorInscricao(inscricaoId: number) {
   const resultado = await pool.query<Avaliacao>(
     `SELECT ${CAMPOS_AVALIACAO} FROM avaliacao WHERE inscricao_id = $1`,
@@ -37,22 +33,18 @@ export async function buscarAvaliacaoPorInscricao(inscricaoId: number) {
   return resultado.rows[0];
 }
 
-// Grava a avaliação e devolve o que foi gravado.
+// o banco roda em UTC, então criada_em vai na hora de Pelotas
 export async function inserirAvaliacao(inscricaoId: number, nota: number, comentario: string | null) {
   const resultado = await pool.query<Avaliacao>(
-    `INSERT INTO avaliacao (inscricao_id, nota, comentario)
-     VALUES ($1, $2, $3)
+    `INSERT INTO avaliacao (inscricao_id, nota, comentario, criada_em)
+     VALUES ($1, $2, $3, now() AT TIME ZONE 'America/Sao_Paulo')
      RETURNING ${CAMPOS_AVALIACAO}`,
     [inscricaoId, nota, comentario]
   );
   return resultado.rows[0];
 }
 
-// Relatório para a coordenação: média e quantidade de avaliações por monitor e disciplina.
-// O caminho é avaliação -> inscrição -> sessão (de onde vêm o monitor e a disciplina).
-// ROUND(AVG(nota), 1)::float e COUNT(*)::int: o pg devolve numeric e bigint como texto,
-// então convertemos no SQL para a API devolver números de verdade.
-// Sem avaliações, o GROUP BY não gera nenhuma linha e o resultado é uma lista vazia.
+// ::float e ::int porque o pg devolve numeric e bigint como texto
 export async function relatorioDeAvaliacoes() {
   const resultado = await pool.query<LinhaRelatorio>(
     `SELECT s.monitor_id    AS "monitorId",

@@ -1,9 +1,6 @@
 import { Router } from 'express';
 import { listarMonitores, buscarMonitor, criarMonitor, atualizarMonitor } from '../controllers/monitor.controller';
 
-// Liga cada URL à função do controller.
-// A documentação do Swagger fica no comentário @openapi logo acima de cada rota:
-// ao alterar uma rota, atualize o comentário dela na mesma alteração.
 const router = Router();
 
 /**
@@ -20,7 +17,7 @@ const router = Router();
  *       - in: query
  *         name: disciplina
  *         description: Só monitores que atendem esta disciplina (id).
- *         schema: { type: integer, minimum: 1, example: 1 }
+ *         schema: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
  *       - in: query
  *         name: ativo
  *         description: Só monitores ativos (true) ou inativos (false).
@@ -69,8 +66,8 @@ router.get('/monitores', listarMonitores);
  *       - in: path
  *         name: id
  *         required: true
- *         description: Identificador do monitor (inteiro positivo).
- *         schema: { type: integer, minimum: 1, example: 1 }
+ *         description: Identificador do monitor (inteiro entre 1 e 2147483647).
+ *         schema: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
  *     responses:
  *       200:
  *         description: Monitor encontrado.
@@ -84,7 +81,7 @@ router.get('/monitores', listarMonitores);
  *               ativo: true
  *               disciplinas: [1, 2]
  *       400:
- *         description: O id não é um inteiro positivo.
+ *         description: O id não é um inteiro entre 1 e 2147483647.
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/Erro' }
@@ -92,7 +89,7 @@ router.get('/monitores', listarMonitores);
  *               erro: REQUISICAO_INVALIDA
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
- *                 - { campo: id, problema: deve ser um inteiro positivo }
+ *                 - { campo: id, problema: deve ser um inteiro entre 1 e 2147483647 }
  *       404:
  *         description: Não existe monitor com esse id.
  *         content:
@@ -121,11 +118,11 @@ router.get('/monitores/:id', buscarMonitor);
  *             type: object
  *             required: [alunoId, disciplinaIds]
  *             properties:
- *               alunoId: { type: integer, minimum: 1, example: 3 }
+ *               alunoId: { type: integer, minimum: 1, maximum: 2147483647, example: 3 }
  *               disciplinaIds:
  *                 type: array
  *                 minItems: 1
- *                 items: { type: integer, minimum: 1 }
+ *                 items: { type: integer, minimum: 1, maximum: 2147483647 }
  *                 example: [1, 2]
  *           example:
  *             alunoId: 3
@@ -156,7 +153,7 @@ router.get('/monitores/:id', buscarMonitor);
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
  *                 - campo: disciplinaIds
- *                   problema: obrigatório, lista com pelo menos uma disciplina (inteiros maiores que zero)
+ *                   problema: obrigatório, lista com pelo menos uma disciplina (inteiros entre 1 e 2147483647)
  *       404:
  *         description: Aluno ou disciplina não encontrado.
  *         content:
@@ -181,6 +178,8 @@ router.get('/monitores/:id', buscarMonitor);
  *             example:
  *               erro: ALUNO_JA_E_MONITOR
  *               mensagem: O aluno já é monitor.
+ *       413:
+ *         $ref: '#/components/responses/CorpoMuitoGrande'
  */
 router.post('/monitores', criarMonitor);
 
@@ -199,8 +198,8 @@ router.post('/monitores', criarMonitor);
  *       - in: path
  *         name: id
  *         required: true
- *         description: Identificador do monitor (inteiro positivo).
- *         schema: { type: integer, minimum: 1, example: 1 }
+ *         description: Identificador do monitor (inteiro entre 1 e 2147483647).
+ *         schema: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
  *     requestBody:
  *       required: true
  *       content:
@@ -243,6 +242,8 @@ router.post('/monitores', criarMonitor);
  *             example:
  *               erro: MONITOR_NAO_ENCONTRADO
  *               mensagem: Monitor 99 não encontrado.
+ *       413:
+ *         $ref: '#/components/responses/CorpoMuitoGrande'
  */
 router.put('/monitores/:id', atualizarMonitor);
 

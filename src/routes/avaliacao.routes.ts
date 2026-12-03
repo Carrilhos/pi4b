@@ -1,9 +1,6 @@
 import { Router } from 'express';
 import { criarAvaliacao, relatorioDeAvaliacoes } from '../controllers/avaliacao.controller';
 
-// Liga cada URL à função do controller.
-// A documentação do Swagger fica no comentário @openapi logo acima de cada rota:
-// ao alterar uma rota, atualize o comentário dela na mesma alteração.
 const router = Router();
 
 /**
@@ -19,8 +16,8 @@ const router = Router();
  *       - in: path
  *         name: id
  *         required: true
- *         description: Identificador da inscrição (inteiro positivo).
- *         schema: { type: integer, minimum: 1, example: 1 }
+ *         description: Identificador da inscrição (inteiro entre 1 e 2147483647).
+ *         schema: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
  *     requestBody:
  *       required: true
  *       content:
@@ -96,6 +93,8 @@ const router = Router();
  *                 value:
  *                   erro: SESSAO_NAO_CONCLUIDA
  *                   mensagem: Só é possível avaliar sessões com status CONCLUIDA.
+ *       413:
+ *         $ref: '#/components/responses/CorpoMuitoGrande'
  */
 router.post('/inscricoes/:id/avaliacao', criarAvaliacao);
 
