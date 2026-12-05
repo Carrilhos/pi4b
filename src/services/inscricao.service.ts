@@ -2,12 +2,16 @@ import { ErroNegocio } from '../erros';
 import * as sessaoRepository from '../repositories/sessao.repository';
 import * as alunoRepository from '../repositories/aluno.repository';
 import * as inscricaoRepository from '../repositories/inscricao.repository';
+import { UsuarioLogado, garantirProprioAluno, garantirProprioMonitor } from '../auth';
 
-export async function criarInscricao(sessaoId: number, alunoId: number) {
+export async function criarInscricao(sessaoId: number, alunoId: number, usuario: UsuarioLogado) {
   const sessao = await sessaoRepository.buscarSessaoPorId(sessaoId);
   if (!sessao) {
     throw new ErroNegocio(404, 'SESSAO_NAO_ENCONTRADA', 'Sessão não encontrada.');
   }
+
+  // o aluno só inscreve a si mesmo
+  garantirProprioAluno(usuario, alunoId);
 
   const aluno = await alunoRepository.buscarAlunoPorId(alunoId);
   if (!aluno) {
@@ -47,7 +51,10 @@ export async function criarInscricao(sessaoId: number, alunoId: number) {
   }
 }
 
-export async function listarInscricoesDoAluno(alunoId: number) {
+export async function listarInscricoesDoAluno(alunoId: number, usuario: UsuarioLogado) {
+  // o aluno só vê as próprias inscrições; se pediu outro id, nem precisa ir ao banco: já é 403
+  garantirProprioAluno(usuario, alunoId);
+
   const aluno = await alunoRepository.buscarAlunoPorId(alunoId);
   if (!aluno) {
     throw new ErroNegocio(404, 'ALUNO_NAO_ENCONTRADO', `Aluno ${alunoId} não encontrado.`);
@@ -57,11 +64,14 @@ export async function listarInscricoesDoAluno(alunoId: number) {
 }
 
 // cancelar não apaga a inscrição, só muda o status
-export async function cancelarInscricao(id: number) {
+export async function cancelarInscricao(id: number, usuario: UsuarioLogado) {
   const inscricao = await inscricaoRepository.buscarInscricaoPorId(id);
   if (!inscricao) {
     throw new ErroNegocio(404, 'INSCRICAO_NAO_ENCONTRADA', 'Inscrição não encontrada.');
   }
+
+  // o aluno só cancela as próprias inscrições
+  garantirProprioAluno(usuario, inscricao.alunoId);
 
   if (inscricao.status === 'CANCELADA') {
     throw new ErroNegocio(422, 'INSCRICAO_JA_CANCELADA', 'A inscrição já está cancelada.');
@@ -80,11 +90,14 @@ export async function cancelarInscricao(id: number) {
   return cancelada;
 }
 
-export async function listarInscricoesDaSessao(sessaoId: number, status?: string) {
+export async function listarInscricoesDaSessao(sessaoId: number, status: string | undefined, usuario: UsuarioLogado) {
   const sessao = await sessaoRepository.buscarSessaoPorId(sessaoId);
   if (!sessao) {
     throw new ErroNegocio(404, 'SESSAO_NAO_ENCONTRADA', 'Sessão não encontrada.');
   }
+
+  // MONITOR só vê os inscritos das próprias sessões; COORDENADOR vê de qualquer uma
+  garantirProprioMonitor(usuario, sessao.monitorId);
 
   return inscricaoRepository.listarInscricoesDaSessao(sessaoId, status);
 }

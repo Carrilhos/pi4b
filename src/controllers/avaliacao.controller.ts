@@ -34,7 +34,7 @@ export async function criarAvaliacao(req: Request, res: Response, next: NextFunc
       throw new ErroNegocio(400, 'REQUISICAO_INVALIDA', 'Dados inválidos na requisição.', detalhes);
     }
 
-    const avaliacao = await avaliacaoService.criarAvaliacao(Number(texto), nota, comentarioLimpo);
+    const avaliacao = await avaliacaoService.criarAvaliacao(Number(texto), nota, comentarioLimpo, req.usuario!);
     res.status(201).json(avaliacao);
   } catch (erro) {
     next(erro);

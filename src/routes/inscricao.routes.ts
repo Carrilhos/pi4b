@@ -5,6 +5,7 @@ import {
   listarInscricoesDoAluno,
   cancelarInscricao,
 } from '../controllers/inscricao.controller';
+import { exigirLogin, exigirPapel } from '../auth';
 
 const router = Router();
 
@@ -15,7 +16,8 @@ const router = Router();
  *     summary: Inscreve um aluno em uma sessão
  *     description: >
  *       Cria uma inscrição ATIVA. A sessão precisa estar ABERTA, não pode ter terminado e precisa ter vaga;
- *       o aluno não pode ser o monitor da sessão nem já estar inscrito. Enquanto não há login, o alunoId vem no corpo.
+ *       o aluno não pode ser o monitor da sessão nem já estar inscrito.
+ *       ALUNO e MONITOR (e ADMIN) podem chamar; o aluno logado é quem fica inscrito.
  *     tags: [Inscrições]
  *     parameters:
  *       - in: path
@@ -24,16 +26,28 @@ const router = Router();
  *         description: Identificador da sessão (inteiro entre 1 e 2147483647).
  *         schema: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
  *     requestBody:
- *       required: true
+ *       required: false
  *       content:
  *         application/json:
  *           schema:
  *             type: object
- *             required: [alunoId]
  *             properties:
- *               alunoId: { type: integer, minimum: 1, maximum: 2147483647, example: 3 }
- *           example:
- *             alunoId: 3
+ *               alunoId:
+ *                 type: integer
+ *                 minimum: 1
+ *                 maximum: 2147483647
+ *                 example: 3
+ *                 description: >
+ *                   Opcional para ALUNO e MONITOR: se não vier, usa o aluno logado; se vier, precisa ser o próprio.
+ *                   Obrigatório para ADMIN.
+ *           examples:
+ *             alunoLogado:
+ *               summary: ALUNO ou MONITOR (usa o aluno do token)
+ *               value: {}
+ *             admin:
+ *               summary: ADMIN (informa o aluno)
+ *               value:
+ *                 alunoId: 3
  *     responses:
  *       201:
  *         description: Inscrição criada.
@@ -57,6 +71,10 @@ const router = Router();
  *               detalhes:
  *                 - campo: alunoId
  *                   problema: obrigatório, deve ser um inteiro entre 1 e 2147483647
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
+ *       403:
+ *         $ref: '#/components/responses/SemPermissao'
  *       404:
  *         description: Sessão ou aluno não encontrado.
  *         content:
@@ -113,7 +131,7 @@ const router = Router();
  *       413:
  *         $ref: '#/components/responses/CorpoMuitoGrande'
  */
-router.post('/sessoes/:id/inscricoes', criarInscricao);
+router.post('/sessoes/:id/inscricoes', exigirLogin, exigirPapel('ALUNO'), criarInscricao);
 
 /**
  * @openapi
@@ -123,6 +141,7 @@ router.post('/sessoes/:id/inscricoes', criarInscricao);
  *     description: >
  *       Base da tela "minhas inscrições". Cada inscrição (de qualquer status) vem com a sessão completa
  *       no campo sessao, ordenadas pelo início da sessão. Sem inscrições, devolve uma lista vazia.
+ *       ALUNO e MONITOR só podem pedir o próprio id; COORDENADOR (e ADMIN) pode pedir de qualquer aluno.
  *     tags: [Inscrições]
  *     parameters:
  *       - in: path
@@ -171,6 +190,10 @@ router.post('/sessoes/:id/inscricoes', criarInscricao);
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
  *                 - { campo: id, problema: deve ser um inteiro entre 1 e 2147483647 }
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
+ *       403:
+ *         $ref: '#/components/responses/SemPermissao'
  *       404:
  *         description: Não existe aluno com esse id.
  *         content:
@@ -180,7 +203,7 @@ router.post('/sessoes/:id/inscricoes', criarInscricao);
  *               erro: ALUNO_NAO_ENCONTRADO
  *               mensagem: Aluno 99 não encontrado.
  */
-router.get('/alunos/:id/inscricoes', listarInscricoesDoAluno);
+router.get('/alunos/:id/inscricoes', exigirLogin, exigirPapel('ALUNO', 'COORDENADOR'), listarInscricoesDoAluno);
 
 /**
  * @openapi
@@ -190,6 +213,7 @@ router.get('/alunos/:id/inscricoes', listarInscricoesDoAluno);
  *     description: >
  *       Não apaga a inscrição: muda o status para CANCELADA e libera a vaga (vagasDisponiveis da sessão sobe 1).
  *       Só funciona se a sessão ainda estiver ABERTA. Depois de cancelar, o aluno pode se inscrever de novo.
+ *       ALUNO e MONITOR (e ADMIN) podem chamar, e só cancelam as próprias inscrições.
  *     tags: [Inscrições]
  *     parameters:
  *       - in: path
@@ -219,6 +243,10 @@ router.get('/alunos/:id/inscricoes', listarInscricoesDoAluno);
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
  *                 - { campo: id, problema: deve ser um inteiro entre 1 e 2147483647 }
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
+ *       403:
+ *         $ref: '#/components/responses/SemPermissao'
  *       404:
  *         description: Não existe inscrição com esse id.
  *         content:
@@ -244,7 +272,7 @@ router.get('/alunos/:id/inscricoes', listarInscricoesDoAluno);
  *                   erro: SESSAO_NAO_ABERTA
  *                   mensagem: Só é possível cancelar inscrição em sessões com status ABERTA.
  */
-router.delete('/inscricoes/:id', cancelarInscricao);
+router.delete('/inscricoes/:id', exigirLogin, exigirPapel('ALUNO'), cancelarInscricao);
 
 /**
  * @openapi
@@ -254,6 +282,7 @@ router.delete('/inscricoes/:id', cancelarInscricao);
  *     description: >
  *       O monitor vê quem vai à sessão: cada inscrição vem com o id, o aluno (id, nome e matrícula) e o status,
  *       ordenadas pelo nome do aluno. O filtro de status é opcional. Sem inscritos, devolve uma lista vazia.
+ *       MONITOR vê só as próprias sessões; COORDENADOR (e ADMIN) vê de qualquer sessão.
  *     tags: [Inscrições]
  *     parameters:
  *       - in: path
@@ -302,6 +331,10 @@ router.delete('/inscricoes/:id', cancelarInscricao);
  *               detalhes:
  *                 - campo: status
  *                   problema: deve ser ATIVA ou CANCELADA
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
+ *       403:
+ *         $ref: '#/components/responses/SemPermissao'
  *       404:
  *         description: Não existe sessão com esse id.
  *         content:
@@ -311,6 +344,6 @@ router.delete('/inscricoes/:id', cancelarInscricao);
  *               erro: SESSAO_NAO_ENCONTRADA
  *               mensagem: Sessão não encontrada.
  */
-router.get('/sessoes/:id/inscricoes', listarInscricoesDaSessao);
+router.get('/sessoes/:id/inscricoes', exigirLogin, exigirPapel('MONITOR', 'COORDENADOR'), listarInscricoesDaSessao);
 
 export default router;

@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { ErroNegocio, Detalhe } from '../erros';
 import * as sessaoService from '../services/sessao.service';
 import { FiltrosSessao, NovaSessao } from '../repositories/sessao.repository';
+import { UsuarioLogado } from '../auth';
 
 // datas sem fuso e sem milissegundos
 const FORMATO_DATA_HORA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
@@ -60,9 +61,15 @@ function lerId(valor: unknown) {
 }
 
 // usada no POST e no PUT, que têm o mesmo corpo
-function validarCorpoSessao(corpo: any): NovaSessao {
-  const { monitorId, disciplinaId, inicio, fim, local, vagas } = corpo;
+function validarCorpoSessao(corpo: any, usuario: UsuarioLogado): NovaSessao {
+  const { disciplinaId, inicio, fim, local, vagas } = corpo;
   const detalhes: Detalhe[] = [];
+
+  // o MONITOR pode deixar o monitorId de fora: aí vale o monitor logado (o ADMIN precisa informar)
+  let monitorId = corpo.monitorId;
+  if (monitorId === undefined && usuario.papel === 'MONITOR') {
+    monitorId = usuario.monitorId;
+  }
 
   if (!ehInteiroPositivo(monitorId)) {
     detalhes.push({ campo: 'monitorId', problema: 'obrigatório, deve ser um inteiro entre 1 e 2147483647' });
@@ -101,8 +108,9 @@ function validarCorpoSessao(corpo: any): NovaSessao {
 // POST /sessoes
 export async function criarSessao(req: Request, res: Response, next: NextFunction) {
   try {
-    const dados = validarCorpoSessao(req.body ?? {});
-    const sessao = await sessaoService.criarSessao(dados);
+    // req.usuario foi preenchido pelo exigirLogin da rota
+    const dados = validarCorpoSessao(req.body ?? {}, req.usuario!);
+    const sessao = await sessaoService.criarSessao(dados, req.usuario!);
     res.status(201).location(`/sessoes/${sessao.id}`).json(sessao);
   } catch (erro) {
     next(erro);
@@ -167,8 +175,8 @@ export async function buscarSessao(req: Request, res: Response, next: NextFuncti
 export async function atualizarSessao(req: Request, res: Response, next: NextFunction) {
   try {
     const id = lerId(req.params.id);
-    const dados = validarCorpoSessao(req.body ?? {});
-    const sessao = await sessaoService.atualizarSessao(id, dados);
+    const dados = validarCorpoSessao(req.body ?? {}, req.usuario!);
+    const sessao = await sessaoService.atualizarSessao(id, dados, req.usuario!);
     res.status(200).json(sessao);
   } catch (erro) {
     next(erro);
@@ -179,7 +187,7 @@ export async function atualizarSessao(req: Request, res: Response, next: NextFun
 export async function cancelarSessao(req: Request, res: Response, next: NextFunction) {
   try {
     const id = lerId(req.params.id);
-    const sessao = await sessaoService.cancelarSessao(id);
+    const sessao = await sessaoService.cancelarSessao(id, req.usuario!);
     res.status(200).json(sessao);
   } catch (erro) {
     next(erro);
@@ -190,7 +198,7 @@ export async function cancelarSessao(req: Request, res: Response, next: NextFunc
 export async function concluirSessao(req: Request, res: Response, next: NextFunction) {
   try {
     const id = lerId(req.params.id);
-    const sessao = await sessaoService.concluirSessao(id);
+    const sessao = await sessaoService.concluirSessao(id, req.usuario!);
     res.status(200).json(sessao);
   } catch (erro) {
     next(erro);
