@@ -6,7 +6,7 @@ export const especificacao = swaggerJsdoc({
     openapi: '3.0.0',
     info: {
       title: 'API de Monitorias Acadêmicas',
-      version: '1.0.0',
+      version: '2.0.0',
       description:
         'API REST da Plataforma de Monitorias Acadêmicas (UCPel - ADS). ' +
         'Módulo Acadêmico (alunos e disciplinas) e Módulo Monitorias (monitores, sessões, inscrições e avaliações). ' +
@@ -14,6 +14,8 @@ export const especificacao = swaggerJsdoc({
         'Todos os erros seguem o formato do schema Erro. Além dos listados em cada rota: ' +
         'rota inexistente devolve 404 ROTA_NAO_ENCONTRADA, e corpo maior que 100 KB devolve 413 CORPO_MUITO_GRANDE.',
     },
+    // todas as rotas pedem o token, menos as que dizem security: [] (o POST /login)
+    security: [{ bearerAuth: [] }],
     // schemas usados nas rotas via $ref
     components: {
       schemas: {
@@ -39,14 +41,16 @@ export const especificacao = swaggerJsdoc({
         },
         NovaSessao: {
           type: 'object',
-          required: ['monitorId', 'disciplinaId', 'inicio', 'fim', 'local', 'vagas'],
+          required: ['disciplinaId', 'inicio', 'fim', 'local', 'vagas'],
           properties: {
             monitorId: {
               type: 'integer',
               minimum: 1,
               maximum: 2147483647,
               example: 1,
-              description: 'No PUT, precisa ser o mesmo monitor da sessão (não pode ser trocado).',
+              description:
+                'Opcional para MONITOR: se não vier, usa o monitor logado; se vier, precisa ser o próprio. ' +
+                'Obrigatório para ADMIN. No PUT, precisa ser o mesmo monitor da sessão (não pode ser trocado).',
             },
             disciplinaId: {
               type: 'integer',
@@ -140,6 +144,65 @@ export const especificacao = swaggerJsdoc({
               },
             },
           },
+        },
+        NaoAutenticado: {
+          description: 'Token ausente, inválido ou expirado, ou o usuário do token não existe mais. Faça login em POST /login.',
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/Erro' },
+              examples: {
+                semToken: {
+                  summary: 'Sem o header Authorization',
+                  value: {
+                    erro: 'NAO_AUTENTICADO',
+                    mensagem:
+                      'Token não informado. Faça login em POST /login e envie o header Authorization: Bearer <token>.',
+                  },
+                },
+                formatoInvalido: {
+                  summary: 'Header Authorization sem o formato Bearer <token>',
+                  value: {
+                    erro: 'NAO_AUTENTICADO',
+                    mensagem: 'O header Authorization deve estar no formato: Bearer <token>.',
+                  },
+                },
+                tokenInvalido: {
+                  summary: 'Token inválido ou expirado',
+                  value: {
+                    erro: 'NAO_AUTENTICADO',
+                    mensagem: 'Token inválido ou expirado. Faça login novamente.',
+                  },
+                },
+                usuarioNaoEncontrado: {
+                  summary: 'Token válido, mas o usuário não existe mais no banco',
+                  value: {
+                    erro: 'NAO_AUTENTICADO',
+                    mensagem: 'Usuário não encontrado. Faça login novamente.',
+                  },
+                },
+              },
+            },
+          },
+        },
+        SemPermissao: {
+          description: 'O papel do usuário logado não pode usar esta rota, ou o recurso é de outro usuário.',
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/Erro' },
+              example: {
+                erro: 'SEM_PERMISSAO',
+                mensagem: 'Seu usuário não tem permissão para esta operação.',
+              },
+            },
+          },
+        },
+      },
+      // token do POST /login; aparece no botão Authorize do Swagger
+      securitySchemes: {
+        bearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
         },
       },
     },

@@ -9,9 +9,10 @@ function ehInteiroPositivo(valor: unknown) {
 }
 
 // POST /sessoes/:id/inscricoes
-// por enquanto o alunoId vem no corpo, até ter login
 export async function criarInscricao(req: Request, res: Response, next: NextFunction) {
   try {
+    // req.usuario foi preenchido pelo exigirLogin da rota
+    const usuario = req.usuario!;
     const detalhes: Detalhe[] = [];
 
     const texto = String(req.params.id);
@@ -20,7 +21,11 @@ export async function criarInscricao(req: Request, res: Response, next: NextFunc
       detalhes.push({ campo: 'id', problema: 'deve ser um inteiro entre 1 e 2147483647' });
     }
 
-    const { alunoId } = req.body ?? {};
+    // ALUNO e MONITOR podem deixar o alunoId de fora: aí vale o aluno logado (o ADMIN precisa informar)
+    let alunoId = (req.body ?? {}).alunoId;
+    if (alunoId === undefined && (usuario.papel === 'ALUNO' || usuario.papel === 'MONITOR')) {
+      alunoId = usuario.alunoId;
+    }
     if (!ehInteiroPositivo(alunoId)) {
       detalhes.push({ campo: 'alunoId', problema: 'obrigatório, deve ser um inteiro entre 1 e 2147483647' });
     }
@@ -29,7 +34,7 @@ export async function criarInscricao(req: Request, res: Response, next: NextFunc
       throw new ErroNegocio(400, 'REQUISICAO_INVALIDA', 'Dados inválidos na requisição.', detalhes);
     }
 
-    const inscricao = await inscricaoService.criarInscricao(Number(texto), alunoId);
+    const inscricao = await inscricaoService.criarInscricao(Number(texto), alunoId, usuario);
     res.status(201).json(inscricao);
   } catch (erro) {
     next(erro);
@@ -51,7 +56,7 @@ function lerId(valor: unknown) {
 export async function listarInscricoesDoAluno(req: Request, res: Response, next: NextFunction) {
   try {
     const alunoId = lerId(req.params.id);
-    const inscricoes = await inscricaoService.listarInscricoesDoAluno(alunoId);
+    const inscricoes = await inscricaoService.listarInscricoesDoAluno(alunoId, req.usuario!);
     res.status(200).json(inscricoes);
   } catch (erro) {
     next(erro);
@@ -62,7 +67,7 @@ export async function listarInscricoesDoAluno(req: Request, res: Response, next:
 export async function cancelarInscricao(req: Request, res: Response, next: NextFunction) {
   try {
     const id = lerId(req.params.id);
-    const inscricao = await inscricaoService.cancelarInscricao(id);
+    const inscricao = await inscricaoService.cancelarInscricao(id, req.usuario!);
     res.status(200).json(inscricao);
   } catch (erro) {
     next(erro);
@@ -87,7 +92,11 @@ export async function listarInscricoesDaSessao(req: Request, res: Response, next
       throw new ErroNegocio(400, 'REQUISICAO_INVALIDA', 'Dados inválidos na requisição.', detalhes);
     }
 
-    const inscricoes = await inscricaoService.listarInscricoesDaSessao(Number(texto), status as string | undefined);
+    const inscricoes = await inscricaoService.listarInscricoesDaSessao(
+      Number(texto),
+      status as string | undefined,
+      req.usuario!
+    );
     res.status(200).json(inscricoes);
   } catch (erro) {
     next(erro);

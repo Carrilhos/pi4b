@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { criarAvaliacao, relatorioDeAvaliacoes } from '../controllers/avaliacao.controller';
+import { exigirLogin, exigirPapel } from '../auth';
 
 const router = Router();
 
@@ -11,6 +12,8 @@ const router = Router();
  *     description: >
  *       O aluno avalia uma sessão em que estava inscrito, com uma nota de 1 a 5 e um comentário opcional.
  *       A inscrição precisa estar ATIVA, a sessão precisa estar CONCLUIDA e cada inscrição só pode ser avaliada uma vez.
+ *       ALUNO e MONITOR podem chamar, e só avaliam as próprias inscrições.
+ *       Ninguém avalia em nome de outro aluno: nem COORDENADOR, nem ADMIN (o ADMIN recebe 403 aqui).
  *     tags: [Avaliações]
  *     parameters:
  *       - in: path
@@ -61,6 +64,18 @@ const router = Router();
  *               detalhes:
  *                 - campo: nota
  *                   problema: obrigatório, deve ser um inteiro de 1 a 5
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
+ *       403:
+ *         description: >
+ *           O papel não pode usar esta rota (COORDENADOR), ou a inscrição não é do aluno logado.
+ *           O ADMIN também recebe 403, porque não é aluno.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             example:
+ *               erro: SEM_PERMISSAO
+ *               mensagem: Seu usuário não tem permissão para esta operação.
  *       404:
  *         description: Não existe inscrição com esse id.
  *         content:
@@ -96,7 +111,7 @@ const router = Router();
  *       413:
  *         $ref: '#/components/responses/CorpoMuitoGrande'
  */
-router.post('/inscricoes/:id/avaliacao', criarAvaliacao);
+router.post('/inscricoes/:id/avaliacao', exigirLogin, exigirPapel('ALUNO'), criarAvaliacao);
 
 /**
  * @openapi
@@ -106,6 +121,7 @@ router.post('/inscricoes/:id/avaliacao', criarAvaliacao);
  *     description: >
  *       Dá à coordenação a média (uma casa decimal) e a quantidade de avaliações de cada monitor em cada disciplina,
  *       ordenadas pelo nome do monitor. Sem avaliações, devolve uma lista vazia.
+ *       Só COORDENADOR (e ADMIN) pode chamar.
  *     tags: [Avaliações]
  *     responses:
  *       200:
@@ -130,7 +146,11 @@ router.post('/inscricoes/:id/avaliacao', criarAvaliacao);
  *                 disciplinaNome: Banco de Dados
  *                 media: 4.5
  *                 quantidade: 2
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
+ *       403:
+ *         $ref: '#/components/responses/SemPermissao'
  */
-router.get('/relatorios/avaliacoes', relatorioDeAvaliacoes);
+router.get('/relatorios/avaliacoes', exigirLogin, exigirPapel('COORDENADOR'), relatorioDeAvaliacoes);
 
 export default router;

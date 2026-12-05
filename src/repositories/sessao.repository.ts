@@ -136,6 +136,15 @@ export async function atualizarStatusSessao(id: number, novoStatus: string) {
 }
 
 // os horários são de Pelotas e o banco roda em UTC, por isso o AT TIME ZONE
+// true se a data e hora (sem fuso, hora de Pelotas) já passou; mesma comparação do sessaoJaTerminou
+export async function horarioJaPassou(dataHora: string): Promise<boolean> {
+  const resultado = await pool.query<{ passou: boolean }>(
+    `SELECT $1::timestamp < (now() AT TIME ZONE 'America/Sao_Paulo') AS passou`,
+    [dataHora]
+  );
+  return resultado.rows[0].passou;
+}
+
 export async function sessaoJaTerminou(id: number): Promise<boolean> {
   const resultado = await pool.query<{ terminou: boolean }>(
     `SELECT fim <= (now() AT TIME ZONE 'America/Sao_Paulo') AS terminou FROM sessao WHERE id = $1`,

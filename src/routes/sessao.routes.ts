@@ -7,6 +7,7 @@ import {
   cancelarSessao,
   concluirSessao,
 } from '../controllers/sessao.controller';
+import { exigirLogin, exigirPapel } from '../auth';
 
 // a documentação do Swagger fica nos comentários @openapi de cada rota, atualizar junto quando mudar a rota
 const router = Router();
@@ -19,6 +20,7 @@ const router = Router();
  *     description: >
  *       Devolve as sessões ordenadas por data de início. Os filtros são opcionais
  *       e podem ser combinados (todos precisam ser atendidos). Sem resultados, devolve uma lista vazia.
+ *       Qualquer usuário logado pode chamar.
  *     tags: [Sessões]
  *     parameters:
  *       - in: query
@@ -64,8 +66,10 @@ const router = Router();
  *               detalhes:
  *                 - campo: status
  *                   problema: deve ser ABERTA, CANCELADA ou CONCLUIDA
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
  */
-router.get('/sessoes', listarSessoes);
+router.get('/sessoes', exigirLogin, listarSessoes);
 
 /**
  * @openapi
@@ -76,6 +80,7 @@ router.get('/sessoes', listarSessoes);
  *       Cria a sessão com status ABERTA. O monitor precisa existir, estar ativo,
  *       atender a disciplina (RN1) e não ter outra sessão no mesmo horário (RN2).
  *       Sessões que apenas se encostam (uma termina quando a outra começa) são permitidas.
+ *       Só MONITOR (e ADMIN) pode chamar, e o MONITOR só cria sessões para si mesmo.
  *     tags: [Sessões]
  *     requestBody:
  *       required: true
@@ -122,6 +127,10 @@ router.get('/sessoes', listarSessoes);
  *               detalhes:
  *                 - campo: local
  *                   problema: obrigatório, texto de 1 a 100 caracteres
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
+ *       403:
+ *         $ref: '#/components/responses/SemPermissao'
  *       404:
  *         description: Monitor ou disciplina não encontrado.
  *         content:
@@ -147,11 +156,16 @@ router.get('/sessoes', listarSessoes);
  *               erro: CONFLITO_DE_HORARIO
  *               mensagem: O monitor já possui uma sessão entre 14:00 e 15:30 nesta data.
  *       422:
- *         description: Regra de negócio violada (monitor inativo ou não atende a disciplina).
+ *         description: Regra de negócio violada (monitor inativo, não atende a disciplina ou início no passado).
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/Erro' }
  *             examples:
+ *               passado:
+ *                 summary: Início no passado
+ *                 value:
+ *                   erro: HORARIO_NO_PASSADO
+ *                   mensagem: O início da sessão não pode estar no passado.
  *               naoAtende:
  *                 summary: Monitor não atende a disciplina (RN1)
  *                 value:
@@ -161,18 +175,20 @@ router.get('/sessoes', listarSessoes);
  *                 summary: Monitor inativo
  *                 value:
  *                   erro: MONITOR_INATIVO
- *                   mensagem: O monitor está inativo e não pode criar sessões.
+ *                   mensagem: O monitor está inativo e não pode criar nem alterar sessões.
  *       413:
  *         $ref: '#/components/responses/CorpoMuitoGrande'
  */
-router.post('/sessoes', criarSessao);
+router.post('/sessoes', exigirLogin, exigirPapel('MONITOR'), criarSessao);
 
 /**
  * @openapi
  * /sessoes/{id}:
  *   get:
  *     summary: Busca uma sessão pelo id
- *     description: Devolve a sessão completa. É o endereço indicado no header Location do POST /sessoes.
+ *     description: >
+ *       Devolve a sessão completa. É o endereço indicado no header Location do POST /sessoes.
+ *       Qualquer usuário logado pode chamar.
  *     tags: [Sessões]
  *     parameters:
  *       - in: path
@@ -208,6 +224,8 @@ router.post('/sessoes', criarSessao);
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
  *                 - { campo: id, problema: deve ser um inteiro entre 1 e 2147483647 }
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
  *       404:
  *         description: Não existe sessão com esse id.
  *         content:
@@ -217,7 +235,7 @@ router.post('/sessoes', criarSessao);
  *               erro: SESSAO_NAO_ENCONTRADA
  *               mensagem: Sessão não encontrada.
  */
-router.get('/sessoes/:id', buscarSessao);
+router.get('/sessoes/:id', exigirLogin, buscarSessao);
 
 /**
  * @openapi
@@ -225,10 +243,14 @@ router.get('/sessoes/:id', buscarSessao);
  *   put:
  *     summary: Altera uma sessão de monitoria
  *     description: >
- *       Altera horário, local e vagas de uma sessão ABERTA. O corpo é o mesmo do POST /sessoes, mas
+ *       Altera horário, local e vagas de uma sessão ABERTA que ainda não terminou, e o novo início não pode
+ *       estar no passado. O corpo é o mesmo do POST /sessoes, mas
  *       monitorId e disciplinaId precisam ser os da sessão (não podem ser trocados; para isso, cancele e crie outra).
  *       As regras do monitor (ativo, atende a disciplina, sem horário sobreposto) são conferidas de novo;
  *       a própria sessão não conta como conflito. As vagas não podem ficar abaixo do número de inscrições ativas.
+ *       Só MONITOR (e ADMIN) pode chamar, e o MONITOR só altera as próprias sessões.
+ *       Para o MONITOR, mandar um monitorId diferente do próprio dá 403; o 422 CAMPO_NAO_ALTERAVEL vale
+ *       para disciplinaId diferente da sessão e para monitorId diferente enviado pelo ADMIN.
  *     tags: [Sessões]
  *     parameters:
  *       - in: path
@@ -277,6 +299,10 @@ router.get('/sessoes/:id', buscarSessao);
  *               detalhes:
  *                 - campo: vagas
  *                   problema: obrigatório, deve ser um inteiro entre 1 e 2147483647
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
+ *       403:
+ *         $ref: '#/components/responses/SemPermissao'
  *       404:
  *         description: Não existe sessão com esse id.
  *         content:
@@ -304,8 +330,18 @@ router.get('/sessoes/:id', buscarSessao);
  *                 value:
  *                   erro: SESSAO_NAO_ABERTA
  *                   mensagem: Só é possível alterar sessões com status ABERTA.
+ *               jaTerminou:
+ *                 summary: Sessão que já terminou
+ *                 value:
+ *                   erro: SESSAO_JA_TERMINOU
+ *                   mensagem: Não é possível alterar uma sessão que já terminou; conclua-a.
+ *               passado:
+ *                 summary: Novo início no passado
+ *                 value:
+ *                   erro: HORARIO_NO_PASSADO
+ *                   mensagem: O início da sessão não pode estar no passado.
  *               naoAlteravel:
- *                 summary: Tentou trocar o monitor ou a disciplina
+ *                 summary: Tentou trocar a disciplina (ou o ADMIN tentou trocar o monitor)
  *                 value:
  *                   erro: CAMPO_NAO_ALTERAVEL
  *                   mensagem: O monitor e a disciplina de uma sessão não podem ser alterados. Cancele a sessão e crie outra.
@@ -323,11 +359,11 @@ router.get('/sessoes/:id', buscarSessao);
  *                 summary: Monitor inativo (RN-A)
  *                 value:
  *                   erro: MONITOR_INATIVO
- *                   mensagem: O monitor está inativo e não pode criar sessões.
+ *                   mensagem: O monitor está inativo e não pode criar nem alterar sessões.
  *       413:
  *         $ref: '#/components/responses/CorpoMuitoGrande'
  */
-router.put('/sessoes/:id', atualizarSessao);
+router.put('/sessoes/:id', exigirLogin, exigirPapel('MONITOR'), atualizarSessao);
 
 /**
  * @openapi
@@ -335,8 +371,10 @@ router.put('/sessoes/:id', atualizarSessao);
  *   delete:
  *     summary: Cancela uma sessão de monitoria
  *     description: >
- *       Não apaga a sessão: muda o status para CANCELADA. Só sessões ABERTAS podem ser canceladas.
+ *       Não apaga a sessão: muda o status para CANCELADA. Só sessões ABERTAS que ainda não terminaram
+ *       podem ser canceladas (sessão que já passou do horário de fim deve ser concluída em PUT /sessoes/{id}/concluir).
  *       As inscrições continuam no banco e o horário do monitor fica livre para outra sessão.
+ *       MONITOR cancela só as próprias sessões; COORDENADOR (e ADMIN) cancela qualquer uma.
  *     tags: [Sessões]
  *     parameters:
  *       - in: path
@@ -372,6 +410,10 @@ router.put('/sessoes/:id', atualizarSessao);
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
  *                 - { campo: id, problema: deve ser um inteiro entre 1 e 2147483647 }
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
+ *       403:
+ *         $ref: '#/components/responses/SemPermissao'
  *       404:
  *         description: Não existe sessão com esse id.
  *         content:
@@ -381,15 +423,23 @@ router.put('/sessoes/:id', atualizarSessao);
  *               erro: SESSAO_NAO_ENCONTRADA
  *               mensagem: Sessão não encontrada.
  *       422:
- *         description: A sessão não está ABERTA.
+ *         description: A sessão não está ABERTA ou já terminou.
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/Erro' }
- *             example:
- *               erro: SESSAO_NAO_ABERTA
- *               mensagem: Só é possível cancelar sessões com status ABERTA.
+ *             examples:
+ *               naoAberta:
+ *                 summary: Sessão que não está ABERTA
+ *                 value:
+ *                   erro: SESSAO_NAO_ABERTA
+ *                   mensagem: Só é possível cancelar sessões com status ABERTA.
+ *               jaTerminou:
+ *                 summary: Sessão que já passou do horário de fim
+ *                 value:
+ *                   erro: SESSAO_JA_TERMINOU
+ *                   mensagem: Não é possível cancelar uma sessão que já terminou; conclua-a.
  */
-router.delete('/sessoes/:id', cancelarSessao);
+router.delete('/sessoes/:id', exigirLogin, exigirPapel('MONITOR', 'COORDENADOR'), cancelarSessao);
 
 /**
  * @openapi
@@ -399,6 +449,7 @@ router.delete('/sessoes/:id', cancelarSessao);
  *     description: >
  *       Muda o status para CONCLUIDA. Só sessões ABERTAS, e só depois do horário de fim.
  *       A avaliação da sessão depende de ela estar concluída.
+ *       MONITOR conclui só as próprias sessões; COORDENADOR (e ADMIN) conclui qualquer uma.
  *     tags: [Sessões]
  *     parameters:
  *       - in: path
@@ -434,6 +485,10 @@ router.delete('/sessoes/:id', cancelarSessao);
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
  *                 - { campo: id, problema: deve ser um inteiro entre 1 e 2147483647 }
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
+ *       403:
+ *         $ref: '#/components/responses/SemPermissao'
  *       404:
  *         description: Não existe sessão com esse id.
  *         content:
@@ -459,6 +514,6 @@ router.delete('/sessoes/:id', cancelarSessao);
  *                   erro: SESSAO_NAO_TERMINOU
  *                   mensagem: A sessão só pode ser concluída depois do horário de fim.
  */
-router.put('/sessoes/:id/concluir', concluirSessao);
+router.put('/sessoes/:id/concluir', exigirLogin, exigirPapel('MONITOR', 'COORDENADOR'), concluirSessao);
 
 export default router;

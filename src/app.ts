@@ -5,6 +5,7 @@ import inscricaoRoutes from './routes/inscricao.routes';
 import academicoRoutes from './routes/academico.routes';
 import monitorRoutes from './routes/monitor.routes';
 import avaliacaoRoutes from './routes/avaliacao.routes';
+import authRoutes from './routes/auth.routes';
 import { especificacao } from './swagger';
 import { ErroNegocio, tratarErros } from './erros';
 
@@ -12,6 +13,7 @@ const app = express();
 
 app.use(express.json());
 
+app.use(authRoutes);
 app.use(sessaoRoutes);
 app.use(inscricaoRoutes);
 app.use(academicoRoutes);

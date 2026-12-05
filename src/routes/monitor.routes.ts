@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { listarMonitores, buscarMonitor, criarMonitor, atualizarMonitor } from '../controllers/monitor.controller';
+import { exigirLogin, exigirPapel } from '../auth';
 
 const router = Router();
 
@@ -11,7 +12,7 @@ const router = Router();
  *     description: >
  *       Devolve os monitores ordenados pelo nome do aluno, cada um com a lista de ids das
  *       disciplinas que atende. Os filtros são opcionais e podem ser combinados.
- *       Sem resultados, devolve uma lista vazia.
+ *       Sem resultados, devolve uma lista vazia. Qualquer usuário logado pode chamar.
  *     tags: [Monitores]
  *     parameters:
  *       - in: query
@@ -52,15 +53,19 @@ const router = Router();
  *               detalhes:
  *                 - campo: ativo
  *                   problema: deve ser true ou false
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
  */
-router.get('/monitores', listarMonitores);
+router.get('/monitores', exigirLogin, listarMonitores);
 
 /**
  * @openapi
  * /monitores/{id}:
  *   get:
  *     summary: Busca um monitor pelo id
- *     description: Devolve o monitor com o nome do aluno e os ids das disciplinas que atende.
+ *     description: >
+ *       Devolve o monitor com o nome do aluno e os ids das disciplinas que atende.
+ *       Qualquer usuário logado pode chamar.
  *     tags: [Monitores]
  *     parameters:
  *       - in: path
@@ -90,6 +95,8 @@ router.get('/monitores', listarMonitores);
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
  *                 - { campo: id, problema: deve ser um inteiro entre 1 e 2147483647 }
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
  *       404:
  *         description: Não existe monitor com esse id.
  *         content:
@@ -99,7 +106,7 @@ router.get('/monitores', listarMonitores);
  *               erro: MONITOR_NAO_ENCONTRADO
  *               mensagem: Monitor 99 não encontrado.
  */
-router.get('/monitores/:id', buscarMonitor);
+router.get('/monitores/:id', exigirLogin, buscarMonitor);
 
 /**
  * @openapi
@@ -109,6 +116,7 @@ router.get('/monitores/:id', buscarMonitor);
  *     description: >
  *       Transforma um aluno em monitor e define as disciplinas que ele atende. O monitor nasce ativo.
  *       O aluno e todas as disciplinas precisam existir, e o aluno não pode já ser monitor.
+ *       Só COORDENADOR (e ADMIN) pode chamar.
  *     tags: [Monitores]
  *     requestBody:
  *       required: true
@@ -154,6 +162,10 @@ router.get('/monitores/:id', buscarMonitor);
  *               detalhes:
  *                 - campo: disciplinaIds
  *                   problema: obrigatório, lista com pelo menos uma disciplina (inteiros entre 1 e 2147483647)
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
+ *       403:
+ *         $ref: '#/components/responses/SemPermissao'
  *       404:
  *         description: Aluno ou disciplina não encontrado.
  *         content:
@@ -181,7 +193,7 @@ router.get('/monitores/:id', buscarMonitor);
  *       413:
  *         $ref: '#/components/responses/CorpoMuitoGrande'
  */
-router.post('/monitores', criarMonitor);
+router.post('/monitores', exigirLogin, exigirPapel('COORDENADOR'), criarMonitor);
 
 /**
  * @openapi
@@ -193,6 +205,7 @@ router.post('/monitores', criarMonitor);
  *       As sessões ABERTAS de um monitor desativado não são canceladas automaticamente: continuam
  *       existindo, recebendo inscrições e podendo ser canceladas ou concluídas. Assim os alunos já
  *       inscritos não são prejudicados, e o coordenador decide o que fazer com cada sessão.
+ *       Só COORDENADOR (e ADMIN) pode chamar.
  *     tags: [Monitores]
  *     parameters:
  *       - in: path
@@ -234,6 +247,10 @@ router.post('/monitores', criarMonitor);
  *               detalhes:
  *                 - campo: ativo
  *                   problema: obrigatório, deve ser true ou false
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
+ *       403:
+ *         $ref: '#/components/responses/SemPermissao'
  *       404:
  *         description: Não existe monitor com esse id.
  *         content:
@@ -245,6 +262,6 @@ router.post('/monitores', criarMonitor);
  *       413:
  *         $ref: '#/components/responses/CorpoMuitoGrande'
  */
-router.put('/monitores/:id', atualizarMonitor);
+router.put('/monitores/:id', exigirLogin, exigirPapel('COORDENADOR'), atualizarMonitor);
 
 export default router;

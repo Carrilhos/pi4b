@@ -2,11 +2,23 @@ import { ErroNegocio } from '../erros';
 import * as inscricaoRepository from '../repositories/inscricao.repository';
 import * as sessaoRepository from '../repositories/sessao.repository';
 import * as avaliacaoRepository from '../repositories/avaliacao.repository';
+import { UsuarioLogado, semPermissao } from '../auth';
 
-export async function criarAvaliacao(inscricaoId: number, nota: number, comentario: string | null) {
+export async function criarAvaliacao(
+  inscricaoId: number,
+  nota: number,
+  comentario: string | null,
+  usuario: UsuarioLogado
+) {
   const inscricao = await inscricaoRepository.buscarInscricaoPorId(inscricaoId);
   if (!inscricao) {
     throw new ErroNegocio(404, 'INSCRICAO_NAO_ENCONTRADA', 'Inscrição não encontrada.');
+  }
+
+  // só o próprio aluno da inscrição avalia, nem o ADMIN avalia em nome dele
+  // (por isso não usa o garantirProprioAluno, que deixa o ADMIN passar; o ADMIN tem alunoId null e cai aqui)
+  if (usuario.alunoId !== inscricao.alunoId) {
+    throw semPermissao();
   }
 
   // inscrição cancelada não avalia, o aluno não foi na sessão
