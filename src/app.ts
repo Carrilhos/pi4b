@@ -3,6 +3,7 @@ import swaggerUi from 'swagger-ui-express';
 import sessaoRoutes from './routes/sessao.routes';
 import inscricaoRoutes from './routes/inscricao.routes';
 import academicoRoutes from './routes/academico.routes';
+import alunoRoutes from './routes/aluno.routes';
 import monitorRoutes from './routes/monitor.routes';
 import avaliacaoRoutes from './routes/avaliacao.routes';
 import authRoutes from './routes/auth.routes';
@@ -17,6 +18,7 @@ app.use(authRoutes);
 app.use(sessaoRoutes);
 app.use(inscricaoRoutes);
 app.use(academicoRoutes);
+app.use(alunoRoutes);
 app.use(monitorRoutes);
 app.use(avaliacaoRoutes);
 

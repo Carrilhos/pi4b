@@ -65,12 +65,28 @@ export async function login(email: string, senha: string) {
 
   return {
     token: gerarToken(logado),
-    usuario: {
-      id: logado.id,
-      nome: usuario.nome,
-      papel: logado.papel,
-      alunoId: logado.alunoId,
-      monitorId: logado.monitorId,
-    },
+    usuario: dadosDoUsuario(usuario),
   };
+}
+
+// o "usuario" da resposta do login e do GET /me: mesmo formato nos dois, com o papel efetivo
+function dadosDoUsuario(usuario: UsuarioDoBanco) {
+  const logado = montarUsuarioLogado(usuario);
+  return {
+    id: logado.id,
+    nome: usuario.nome,
+    papel: logado.papel,
+    alunoId: logado.alunoId,
+    monitorId: logado.monitorId,
+  };
+}
+
+// GET /me: o usuário do token como está no banco agora (se virou monitor ou deixou de ser, já aparece)
+export async function buscarMe(id: number) {
+  const usuario = await usuarioRepository.buscarUsuarioPorId(id);
+  // o exigirLogin já conferiu que existe; só se for apagado no meio da requisição
+  if (!usuario) {
+    throw new ErroNegocio(401, 'NAO_AUTENTICADO', 'Usuário não encontrado. Faça login novamente.');
+  }
+  return dadosDoUsuario(usuario);
 }

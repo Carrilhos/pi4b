@@ -9,12 +9,14 @@ export type Sessao = {
   disciplinaNome: string;
   inicio: string;
   fim: string;
+  duracaoMinutos: number;
   local: string;
   vagas: number;
   vagasDisponiveis: number;
   status: string;
 };
 
+// o fim vem calculado pelo controller (inicio + duracaoMinutos)
 export type NovaSessao = {
   monitorId: number;
   disciplinaId: number;
@@ -40,6 +42,8 @@ export const CONSULTA_BASE = `
          d.nome          AS "disciplinaNome",
          to_char(s.inicio, 'YYYY-MM-DD"T"HH24:MI:SS') AS inicio,
          to_char(s.fim,    'YYYY-MM-DD"T"HH24:MI:SS') AS fim,
+         -- fim - inicio em minutos; sessões antigas podem ter duração fora da lista
+         (EXTRACT(EPOCH FROM s.fim - s.inicio) / 60)::int AS "duracaoMinutos",
          s.local,
          s.vagas,
          -- vagas menos as inscrições ativas (::int porque o COUNT é bigint e o pg devolveria texto)
@@ -86,9 +90,10 @@ export async function buscarSessaoPorId(id: number) {
 }
 
 // conflito de horário: sobrepõe se inicio_existente < novo_fim e fim_existente > novo_inicio
+// devolve data e hora (DD/MM/YYYY HH:MM) pra mensagem, porque a sessão pode virar o dia
 export async function buscarConflito(monitorId: number, inicio: string, fim: string, sessaoIgnorada: number | null = null) {
   const resultado = await pool.query<{ inicio: string; fim: string }>(
-    `SELECT to_char(inicio, 'HH24:MI') AS inicio, to_char(fim, 'HH24:MI') AS fim
+    `SELECT to_char(inicio, 'DD/MM/YYYY HH24:MI') AS inicio, to_char(fim, 'DD/MM/YYYY HH24:MI') AS fim
      FROM sessao
      WHERE monitor_id = $1
        AND status <> 'CANCELADA'

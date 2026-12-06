@@ -176,6 +176,7 @@ router.post('/sessoes/:id/inscricoes', exigirLogin, exigirPapel('ALUNO'), criarI
  *                   disciplinaNome: Banco de Dados
  *                   inicio: '2026-11-20T14:00:00'
  *                   fim: '2026-11-20T15:30:00'
+ *                   duracaoMinutos: 90
  *                   local: Sala 204, Bloco C
  *                   vagas: 10
  *                   vagasDisponiveis: 9
@@ -212,7 +213,8 @@ router.get('/alunos/:id/inscricoes', exigirLogin, exigirPapel('ALUNO', 'COORDENA
  *     summary: Cancela uma inscrição
  *     description: >
  *       Não apaga a inscrição: muda o status para CANCELADA e libera a vaga (vagasDisponiveis da sessão sobe 1).
- *       Só funciona se a sessão ainda estiver ABERTA. Depois de cancelar, o aluno pode se inscrever de novo.
+ *       Só funciona se a sessão ainda estiver ABERTA e não tiver passado do horário de fim.
+ *       Depois de cancelar, o aluno pode se inscrever de novo.
  *       ALUNO e MONITOR (e ADMIN) podem chamar, e só cancelam as próprias inscrições.
  *     tags: [Inscrições]
  *     parameters:
@@ -256,7 +258,7 @@ router.get('/alunos/:id/inscricoes', exigirLogin, exigirPapel('ALUNO', 'COORDENA
  *               erro: INSCRICAO_NAO_ENCONTRADA
  *               mensagem: Inscrição não encontrada.
  *       422:
- *         description: A inscrição já está cancelada ou a sessão não está ABERTA.
+ *         description: A inscrição já está cancelada, a sessão não está ABERTA ou a sessão já terminou.
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/Erro' }
@@ -271,6 +273,11 @@ router.get('/alunos/:id/inscricoes', exigirLogin, exigirPapel('ALUNO', 'COORDENA
  *                 value:
  *                   erro: SESSAO_NAO_ABERTA
  *                   mensagem: Só é possível cancelar inscrição em sessões com status ABERTA.
+ *               jaTerminou:
+ *                 summary: Sessão que já passou do horário de fim
+ *                 value:
+ *                   erro: SESSAO_JA_TERMINOU
+ *                   mensagem: Não é possível cancelar a inscrição em uma sessão que já terminou.
  */
 router.delete('/inscricoes/:id', exigirLogin, exigirPapel('ALUNO'), cancelarInscricao);
 

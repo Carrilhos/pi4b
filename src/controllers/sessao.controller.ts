@@ -9,6 +9,8 @@ const FORMATO_DATA_HORA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
 const FORMATO_DATA = /^\d{4}-\d{2}-\d{2}$/;
 const STATUS_VALIDOS = ['ABERTA', 'CANCELADA', 'CONCLUIDA'];
 const MAIOR_INTEGER = 2147483647; // maior valor do INTEGER no Postgres
+// durações aceitas, em minutos: de 30 min a 4 h, de meia em meia hora
+const DURACOES_VALIDAS = [30, 60, 90, 120, 150, 180, 210, 240];
 
 function ehInteiroPositivo(valor: unknown) {
   return typeof valor === 'number' && Number.isInteger(valor) && valor > 0 && valor <= MAIOR_INTEGER;
@@ -47,6 +49,14 @@ function problemaDeDataHora(valor: unknown) {
   return 'obrigatório, no formato YYYY-MM-DDTHH:MM:SS';
 }
 
+// fim = inicio + duração; a conta é em UTC (o Z), que não tem horário de verão, então a hora de Pelotas não muda
+// ex.: 2026-12-10T23:30:00 + 60 dá 2026-12-11T00:30:00
+function somarMinutos(dataHora: string, minutos: number) {
+  const data = new Date(dataHora + 'Z');
+  data.setUTCMinutes(data.getUTCMinutes() + minutos);
+  return data.toISOString().slice(0, 19);
+}
+
 function erroDeValidacao(detalhes: Detalhe[]) {
   return new ErroNegocio(400, 'REQUISICAO_INVALIDA', 'Dados inválidos na requisição.', detalhes);
 }
@@ -61,8 +71,9 @@ function lerId(valor: unknown) {
 }
 
 // usada no POST e no PUT, que têm o mesmo corpo
+// o corpo traz inicio e duracaoMinutos; o fim é calculado aqui
 function validarCorpoSessao(corpo: any, usuario: UsuarioLogado): NovaSessao {
-  const { disciplinaId, inicio, fim, local, vagas } = corpo;
+  const { disciplinaId, inicio, duracaoMinutos, local, vagas } = corpo;
   const detalhes: Detalhe[] = [];
 
   // o MONITOR pode deixar o monitorId de fora: aí vale o monitor logado (o ADMIN precisa informar)
@@ -79,16 +90,30 @@ function validarCorpoSessao(corpo: any, usuario: UsuarioLogado): NovaSessao {
   }
 
   const inicioValido = ehDataValida(inicio, FORMATO_DATA_HORA);
-  const fimValido = ehDataValida(fim, FORMATO_DATA_HORA);
   if (!inicioValido) {
     detalhes.push({ campo: 'inicio', problema: problemaDeDataHora(inicio) });
   }
-  if (!fimValido) {
-    detalhes.push({ campo: 'fim', problema: problemaDeDataHora(fim) });
+
+  // a sessão não tem mais fim livre: só um jeito de informar o horário
+  if (corpo.fim !== undefined) {
+    detalhes.push({ campo: 'fim', problema: 'não é mais aceito; informe duracaoMinutos e o fim é calculado' });
   }
-  // as duas têm o mesmo formato, então dá pra comparar como texto
-  if (inicioValido && fimValido && fim <= inicio) {
-    detalhes.push({ campo: 'fim', problema: 'deve ser maior que inicio' });
+  // número mesmo: "60" (texto) não vale
+  const duracaoValida = DURACOES_VALIDAS.includes(duracaoMinutos);
+  if (!duracaoValida) {
+    detalhes.push({
+      campo: 'duracaoMinutos',
+      problema: 'obrigatório, deve ser 30, 60, 90, 120, 150, 180, 210 ou 240 (minutos)',
+    });
+  }
+
+  let fim = '';
+  if (inicioValido && duracaoValida) {
+    fim = somarMinutos(inicio, duracaoMinutos);
+    // só acontece no fim do ano 9999: o fim passaria de 4 dígitos no ano
+    if (!FORMATO_DATA_HORA.test(fim)) {
+      detalhes.push({ campo: 'inicio', problema: 'muito distante: o fim passaria do ano 9999' });
+    }
   }
 
   if (typeof local !== 'string' || local.trim() === '' || local.trim().length > 100) {
