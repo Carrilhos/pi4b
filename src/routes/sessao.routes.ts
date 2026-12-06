@@ -51,6 +51,7 @@ const router = Router();
  *                 disciplinaNome: Banco de Dados
  *                 inicio: '2026-11-20T14:00:00'
  *                 fim: '2026-11-20T15:30:00'
+ *                 duracaoMinutos: 90
  *                 local: Sala 204, Bloco C
  *                 vagas: 10
  *                 vagasDisponiveis: 8
@@ -77,7 +78,9 @@ router.get('/sessoes', exigirLogin, listarSessoes);
  *   post:
  *     summary: Cria uma sessão de monitoria
  *     description: >
- *       Cria a sessão com status ABERTA. O monitor precisa existir, estar ativo,
+ *       Cria a sessão com status ABERTA. O corpo traz o início e a duração (duracaoMinutos: 30, 60, 90, 120,
+ *       150, 180, 210 ou 240); o fim é calculado (início + duração, pode cair no dia seguinte) e volta na resposta.
+ *       O campo fim não é mais aceito no corpo (400). O monitor precisa existir, estar ativo,
  *       atender a disciplina (RN1) e não ter outra sessão no mesmo horário (RN2).
  *       Sessões que apenas se encostam (uma termina quando a outra começa) são permitidas.
  *       Só MONITOR (e ADMIN) pode chamar, e o MONITOR só cria sessões para si mesmo.
@@ -91,7 +94,7 @@ router.get('/sessoes', exigirLogin, listarSessoes);
  *             monitorId: 1
  *             disciplinaId: 1
  *             inicio: '2026-11-21T14:00:00'
- *             fim: '2026-11-21T15:30:00'
+ *             duracaoMinutos: 90
  *             local: Sala 204, Bloco C
  *             vagas: 10
  *     responses:
@@ -112,6 +115,7 @@ router.get('/sessoes', exigirLogin, listarSessoes);
  *               disciplinaNome: Banco de Dados
  *               inicio: '2026-11-21T14:00:00'
  *               fim: '2026-11-21T15:30:00'
+ *               duracaoMinutos: 90
  *               local: Sala 204, Bloco C
  *               vagas: 10
  *               vagasDisponiveis: 10
@@ -125,6 +129,8 @@ router.get('/sessoes', exigirLogin, listarSessoes);
  *               erro: REQUISICAO_INVALIDA
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
+ *                 - campo: duracaoMinutos
+ *                   problema: obrigatório, deve ser 30, 60, 90, 120, 150, 180, 210 ou 240 (minutos)
  *                 - campo: local
  *                   problema: obrigatório, texto de 1 a 100 caracteres
  *       401:
@@ -154,7 +160,7 @@ router.get('/sessoes', exigirLogin, listarSessoes);
  *             schema: { $ref: '#/components/schemas/Erro' }
  *             example:
  *               erro: CONFLITO_DE_HORARIO
- *               mensagem: O monitor já possui uma sessão entre 14:00 e 15:30 nesta data.
+ *               mensagem: O monitor já possui uma sessão de 21/11/2026 14:00 a 21/11/2026 15:30.
  *       422:
  *         description: Regra de negócio violada (monitor inativo, não atende a disciplina ou início no passado).
  *         content:
@@ -210,6 +216,7 @@ router.post('/sessoes', exigirLogin, exigirPapel('MONITOR'), criarSessao);
  *               disciplinaNome: Banco de Dados
  *               inicio: '2026-11-20T14:00:00'
  *               fim: '2026-11-20T15:30:00'
+ *               duracaoMinutos: 90
  *               local: Sala 204, Bloco C
  *               vagas: 10
  *               vagasDisponiveis: 10
@@ -243,8 +250,9 @@ router.get('/sessoes/:id', exigirLogin, buscarSessao);
  *   put:
  *     summary: Altera uma sessão de monitoria
  *     description: >
- *       Altera horário, local e vagas de uma sessão ABERTA que ainda não terminou, e o novo início não pode
- *       estar no passado. O corpo é o mesmo do POST /sessoes, mas
+ *       Altera início, duração, local e vagas de uma sessão ABERTA que ainda não terminou, e o novo início não pode
+ *       estar no passado. O corpo é o mesmo do POST /sessoes (início e duracaoMinutos, o fim é recalculado; mandar fim dá 400).
+ *       Sessões antigas com duração fora da lista precisam receber uma das durações aceitas.
  *       monitorId e disciplinaId precisam ser os da sessão (não podem ser trocados; para isso, cancele e crie outra).
  *       As regras do monitor (ativo, atende a disciplina, sem horário sobreposto) são conferidas de novo;
  *       a própria sessão não conta como conflito. As vagas não podem ficar abaixo do número de inscrições ativas.
@@ -267,7 +275,7 @@ router.get('/sessoes/:id', exigirLogin, buscarSessao);
  *             monitorId: 1
  *             disciplinaId: 1
  *             inicio: '2026-11-20T16:00:00'
- *             fim: '2026-11-20T17:30:00'
+ *             duracaoMinutos: 90
  *             local: Sala 101, Bloco A
  *             vagas: 15
  *     responses:
@@ -284,6 +292,7 @@ router.get('/sessoes/:id', exigirLogin, buscarSessao);
  *               disciplinaNome: Banco de Dados
  *               inicio: '2026-11-20T16:00:00'
  *               fim: '2026-11-20T17:30:00'
+ *               duracaoMinutos: 90
  *               local: Sala 101, Bloco A
  *               vagas: 15
  *               vagasDisponiveis: 13
@@ -297,6 +306,8 @@ router.get('/sessoes/:id', exigirLogin, buscarSessao);
  *               erro: REQUISICAO_INVALIDA
  *               mensagem: Dados inválidos na requisição.
  *               detalhes:
+ *                 - campo: fim
+ *                   problema: não é mais aceito; informe duracaoMinutos e o fim é calculado
  *                 - campo: vagas
  *                   problema: obrigatório, deve ser um inteiro entre 1 e 2147483647
  *       401:
@@ -318,7 +329,7 @@ router.get('/sessoes/:id', exigirLogin, buscarSessao);
  *             schema: { $ref: '#/components/schemas/Erro' }
  *             example:
  *               erro: CONFLITO_DE_HORARIO
- *               mensagem: O monitor já possui uma sessão entre 16:00 e 17:30 nesta data.
+ *               mensagem: O monitor já possui uma sessão de 20/11/2026 16:00 a 20/11/2026 17:30.
  *       422:
  *         description: Regra de negócio violada.
  *         content:
@@ -396,6 +407,7 @@ router.put('/sessoes/:id', exigirLogin, exigirPapel('MONITOR'), atualizarSessao)
  *               disciplinaNome: Banco de Dados
  *               inicio: '2026-11-20T14:00:00'
  *               fim: '2026-11-20T15:30:00'
+ *               duracaoMinutos: 90
  *               local: Sala 204, Bloco C
  *               vagas: 10
  *               vagasDisponiveis: 10
@@ -471,6 +483,7 @@ router.delete('/sessoes/:id', exigirLogin, exigirPapel('MONITOR', 'COORDENADOR')
  *               disciplinaNome: Banco de Dados
  *               inicio: '2026-11-20T14:00:00'
  *               fim: '2026-11-20T15:30:00'
+ *               duracaoMinutos: 90
  *               local: Sala 204, Bloco C
  *               vagas: 10
  *               vagasDisponiveis: 10

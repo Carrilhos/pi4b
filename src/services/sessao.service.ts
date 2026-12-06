@@ -39,7 +39,7 @@ async function verificarRegras(dados: NovaSessao, sessaoIgnorada: number | null)
     throw new ErroNegocio(
       409,
       'CONFLITO_DE_HORARIO',
-      `O monitor já possui uma sessão entre ${conflito.inicio} e ${conflito.fim} nesta data.`
+      `O monitor já possui uma sessão de ${conflito.inicio} a ${conflito.fim}.`
     );
   }
 }

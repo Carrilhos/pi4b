@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { login } from '../controllers/auth.controller';
+import { login, me } from '../controllers/auth.controller';
+import { exigirLogin } from '../auth';
 
 const router = Router();
 
@@ -81,5 +82,40 @@ const router = Router();
  *         $ref: '#/components/responses/CorpoMuitoGrande'
  */
 router.post('/login', login);
+
+/**
+ * @openapi
+ * /me:
+ *   get:
+ *     summary: Devolve o usuário logado
+ *     description: >
+ *       Devolve o usuário do token no mesmo formato do campo usuario do POST /login, mas lido do banco agora.
+ *       O papel é o efetivo: quem tem cadastro na tabela de monitores vem como MONITOR (mesmo inativo), e quem
+ *       deixou de ser monitor volta a vir como ALUNO, sem precisar logar de novo. O token não muda.
+ *       Qualquer usuário logado pode chamar.
+ *     tags: [Autenticação]
+ *     responses:
+ *       200:
+ *         description: Usuário logado.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 id: { type: integer, example: 2 }
+ *                 nome: { type: string, example: Ana Souza }
+ *                 papel: { type: string, enum: [ALUNO, MONITOR, COORDENADOR, ADMIN], example: MONITOR }
+ *                 alunoId: { type: integer, nullable: true, example: 1, description: 'null para COORDENADOR e ADMIN.' }
+ *                 monitorId: { type: integer, nullable: true, example: 1, description: 'null para quem não é monitor.' }
+ *             example:
+ *               id: 2
+ *               nome: Ana Souza
+ *               papel: MONITOR
+ *               alunoId: 1
+ *               monitorId: 1
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
+ */
+router.get('/me', exigirLogin, me);
 
 export default router;

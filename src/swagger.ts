@@ -28,7 +28,13 @@ export const especificacao = swaggerJsdoc({
             disciplinaId: { type: 'integer', example: 1 },
             disciplinaNome: { type: 'string', example: 'Banco de Dados' },
             inicio: { type: 'string', example: '2026-11-21T14:00:00' },
-            fim: { type: 'string', example: '2026-11-21T15:30:00' },
+            fim: { type: 'string', example: '2026-11-21T15:30:00', description: 'inicio + duracaoMinutos.' },
+            duracaoMinutos: {
+              type: 'integer',
+              example: 90,
+              description:
+                'fim - inicio, em minutos. Sessões criadas antes da lista fixa de durações podem ter outro valor.',
+            },
             local: { type: 'string', example: 'Sala 204, Bloco C' },
             vagas: { type: 'integer', example: 10 },
             vagasDisponiveis: {
@@ -41,7 +47,7 @@ export const especificacao = swaggerJsdoc({
         },
         NovaSessao: {
           type: 'object',
-          required: ['disciplinaId', 'inicio', 'fim', 'local', 'vagas'],
+          required: ['disciplinaId', 'inicio', 'duracaoMinutos', 'local', 'vagas'],
           properties: {
             monitorId: {
               type: 'integer',
@@ -65,11 +71,13 @@ export const especificacao = swaggerJsdoc({
               example: '2026-11-21T14:00:00',
               description: 'Sem fuso horário e sem milissegundos.',
             },
-            fim: {
-              type: 'string',
-              pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$',
-              example: '2026-11-21T15:30:00',
-              description: 'Deve ser maior que inicio.',
+            duracaoMinutos: {
+              type: 'integer',
+              enum: [30, 60, 90, 120, 150, 180, 210, 240],
+              example: 90,
+              description:
+                'Duração da sessão, de 30 min a 4 h, de meia em meia hora. O fim é calculado (inicio + duração). ' +
+                'O campo fim não é mais aceito no corpo: mandar fim dá 400.',
             },
             local: { type: 'string', maxLength: 100, example: 'Sala 204, Bloco C' },
             vagas: { type: 'integer', minimum: 1, maximum: 2147483647, example: 10 },
@@ -79,7 +87,7 @@ export const especificacao = swaggerJsdoc({
           type: 'object',
           properties: {
             erro: { type: 'string', example: 'CONFLITO_DE_HORARIO' },
-            mensagem: { type: 'string', example: 'O monitor já possui uma sessão entre 14:00 e 15:30 nesta data.' },
+            mensagem: { type: 'string', example: 'O monitor já possui uma sessão de 21/11/2026 14:00 a 21/11/2026 15:30.' },
             detalhes: {
               type: 'array',
               description: 'Presente apenas nos erros 400.',
@@ -118,6 +126,12 @@ export const especificacao = swaggerJsdoc({
             nome: { type: 'string', example: 'Ana Souza' },
             matricula: { type: 'string', example: '20230001' },
             curso: { type: 'string', example: 'Análise e Desenvolvimento de Sistemas' },
+            monitorId: {
+              type: 'integer',
+              nullable: true,
+              example: 1,
+              description: 'Id do cadastro de monitor do aluno; null se ele não é monitor.',
+            },
           },
         },
         Monitor: {

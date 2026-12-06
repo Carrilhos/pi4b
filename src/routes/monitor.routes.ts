@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import { listarMonitores, buscarMonitor, criarMonitor, atualizarMonitor } from '../controllers/monitor.controller';
+import {
+  listarMonitores,
+  buscarMonitor,
+  criarMonitor,
+  atualizarMonitor,
+  definirDisciplinasDoMonitor,
+} from '../controllers/monitor.controller';
 import { exigirLogin, exigirPapel } from '../auth';
 
 const router = Router();
@@ -23,6 +29,12 @@ const router = Router();
  *         name: ativo
  *         description: Só monitores ativos (true) ou inativos (false).
  *         schema: { type: boolean, example: true }
+ *       - in: query
+ *         name: semDisciplinas
+ *         description: >
+ *           true: só monitores que ainda não atendem nenhuma disciplina (os que precisam ter
+ *           disciplinas vinculadas); false: só os que atendem pelo menos uma.
+ *         schema: { type: boolean, example: true }
  *     responses:
  *       200:
  *         description: Lista de monitores (pode ser vazia).
@@ -37,7 +49,7 @@ const router = Router();
  *                 nome: Ana Souza
  *                 ativo: true
  *                 disciplinas: [1, 2]
- *               - id: 2
+ *               - id: 5
  *                 alunoId: 2
  *                 nome: Bruno Lima
  *                 ativo: true
@@ -116,6 +128,8 @@ router.get('/monitores/:id', exigirLogin, buscarMonitor);
  *     description: >
  *       Transforma um aluno em monitor e define as disciplinas que ele atende. O monitor nasce ativo.
  *       O aluno e todas as disciplinas precisam existir, e o aluno não pode já ser monitor.
+ *       Para dar ou trocar as disciplinas de quem já é monitor (por exemplo, criado em POST /alunos
+ *       ou POST /alunos/{id}/monitor, que nascem sem disciplinas), use PUT /monitores/{id}/disciplinas.
  *       Só COORDENADOR (e ADMIN) pode chamar.
  *     tags: [Monitores]
  *     requestBody:
@@ -263,5 +277,122 @@ router.post('/monitores', exigirLogin, exigirPapel('COORDENADOR'), criarMonitor)
  *         $ref: '#/components/responses/CorpoMuitoGrande'
  */
 router.put('/monitores/:id', exigirLogin, exigirPapel('COORDENADOR'), atualizarMonitor);
+
+/**
+ * @openapi
+ * /monitores/{id}/disciplinas:
+ *   put:
+ *     summary: Define as disciplinas de um monitor
+ *     description: >
+ *       Troca a lista inteira de disciplinas que o monitor atende pela lista enviada: as que não
+ *       estão na lista deixam de ser atendidas e as novas passam a ser. A troca é feita num único
+ *       comando (tudo ou nada). Lista vazia deixa o monitor sem disciplinas. O monitor e todas as
+ *       disciplinas precisam existir. Serve para o monitor criado sem disciplinas (POST /alunos ou
+ *       POST /alunos/{id}/monitor) e para mudar as disciplinas depois.
+ *       Uma disciplina só pode sair da lista se o monitor não tem nenhuma sessão ABERTA nela (inclusive
+ *       sessão aberta cujo horário já passou, que ainda precisa ser concluída ou cancelada); senão a
+ *       resposta é 422 e nada muda. Sessões canceladas ou concluídas não impedem.
+ *       Só COORDENADOR (e ADMIN) pode chamar.
+ *     tags: [Monitores]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Identificador do monitor (inteiro entre 1 e 2147483647).
+ *         schema: { type: integer, minimum: 1, maximum: 2147483647, example: 3 }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [disciplinaIds]
+ *             properties:
+ *               disciplinaIds:
+ *                 type: array
+ *                 description: Ids das disciplinas, sem repetir. Pode ser vazia.
+ *                 items: { type: integer, minimum: 1, maximum: 2147483647 }
+ *                 example: [1, 2]
+ *           example:
+ *             disciplinaIds: [1, 2]
+ *     responses:
+ *       200:
+ *         description: Disciplinas do monitor atualizadas.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Monitor' }
+ *             example:
+ *               id: 3
+ *               alunoId: 3
+ *               nome: Carla Mendes
+ *               ativo: true
+ *               disciplinas: [1, 2]
+ *       400:
+ *         description: Id ou corpo com formato inválido, ou ids repetidos (todos os problemas são listados em detalhes).
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             examples:
+ *               formato:
+ *                 summary: Lista ausente ou com valor que não é id
+ *                 value:
+ *                   erro: REQUISICAO_INVALIDA
+ *                   mensagem: Dados inválidos na requisição.
+ *                   detalhes:
+ *                     - campo: disciplinaIds
+ *                       problema: obrigatório, lista de inteiros entre 1 e 2147483647 (pode ser vazia)
+ *               repetidos:
+ *                 summary: Id repetido na lista
+ *                 value:
+ *                   erro: REQUISICAO_INVALIDA
+ *                   mensagem: Dados inválidos na requisição.
+ *                   detalhes:
+ *                     - { campo: disciplinaIds, problema: não pode ter ids repetidos }
+ *       401:
+ *         $ref: '#/components/responses/NaoAutenticado'
+ *       403:
+ *         $ref: '#/components/responses/SemPermissao'
+ *       404:
+ *         description: Monitor ou disciplina não encontrado.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             examples:
+ *               monitor:
+ *                 summary: Monitor inexistente
+ *                 value:
+ *                   erro: MONITOR_NAO_ENCONTRADO
+ *                   mensagem: Monitor 99 não encontrado.
+ *               disciplina:
+ *                 summary: Disciplina inexistente
+ *                 value:
+ *                   erro: DISCIPLINA_NAO_ENCONTRADA
+ *                   mensagem: Disciplina 99 não encontrada.
+ *       413:
+ *         $ref: '#/components/responses/CorpoMuitoGrande'
+ *       422:
+ *         description: >
+ *           Alguma disciplina que sairia da lista ainda tem sessão ABERTA desse monitor. A mensagem diz
+ *           quais e quantas sessões; nada é alterado.
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Erro' }
+ *             examples:
+ *               uma:
+ *                 summary: Uma disciplina bloqueada
+ *                 value:
+ *                   erro: DISCIPLINA_COM_SESSAO_ABERTA
+ *                   mensagem: >-
+ *                     Não é possível remover a disciplina Cálculo I: o monitor ainda tem 1 sessão aberta nela.
+ *                     Cancele ou conclua essa sessão antes. Nada foi alterado.
+ *               varias:
+ *                 summary: Mais de uma disciplina bloqueada
+ *                 value:
+ *                   erro: DISCIPLINA_COM_SESSAO_ABERTA
+ *                   mensagem: >-
+ *                     Não é possível remover as disciplinas Cálculo I (1 sessão aberta) e Física I (2 sessões abertas):
+ *                     o monitor ainda tem sessões abertas nelas. Cancele ou conclua essas sessões antes. Nada foi alterado.
+ */
+router.put('/monitores/:id/disciplinas', exigirLogin, exigirPapel('COORDENADOR'), definirDisciplinasDoMonitor);
 
 export default router;

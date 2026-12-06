@@ -82,6 +82,11 @@ export async function cancelarInscricao(id: number, usuario: UsuarioLogado) {
     throw new ErroNegocio(422, 'SESSAO_NAO_ABERTA', 'Só é possível cancelar inscrição em sessões com status ABERTA.');
   }
 
+  // pode estar ABERTA só porque ninguém concluiu ainda; a sessão já aconteceu
+  if (await sessaoRepository.sessaoJaTerminou(inscricao.sessaoId)) {
+    throw new ErroNegocio(422, 'SESSAO_JA_TERMINOU', 'Não é possível cancelar a inscrição em uma sessão que já terminou.');
+  }
+
   // undefined aqui = outro pedido cancelou antes
   const cancelada = await inscricaoRepository.cancelarInscricao(id);
   if (!cancelada) {

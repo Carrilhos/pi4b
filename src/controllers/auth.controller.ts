@@ -34,3 +34,14 @@ export async function login(req: Request, res: Response, next: NextFunction) {
     next(erro);
   }
 }
+
+// GET /me
+export async function me(req: Request, res: Response, next: NextFunction) {
+  try {
+    // o exigirLogin já preencheu req.usuario
+    const usuario = await authService.buscarMe(req.usuario!.id);
+    res.status(200).json(usuario);
+  } catch (erro) {
+    next(erro);
+  }
+}

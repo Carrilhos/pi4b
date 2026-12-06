@@ -20,7 +20,7 @@ function ehInteiroPositivo(valor: unknown) {
 // GET /monitores
 export async function listarMonitores(req: Request, res: Response, next: NextFunction) {
   try {
-    const { disciplina, ativo } = req.query;
+    const { disciplina, ativo, semDisciplinas } = req.query;
     const filtros: FiltrosMonitor = {};
     const detalhes: Detalhe[] = [];
 
@@ -37,6 +37,14 @@ export async function listarMonitores(req: Request, res: Response, next: NextFun
         filtros.ativo = ativo === 'true';
       } else {
         detalhes.push({ campo: 'ativo', problema: 'deve ser true ou false' });
+      }
+    }
+
+    if (semDisciplinas !== undefined) {
+      if (semDisciplinas === 'true' || semDisciplinas === 'false') {
+        filtros.semDisciplinas = semDisciplinas === 'true';
+      } else {
+        detalhes.push({ campo: 'semDisciplinas', problema: 'deve ser true ou false' });
       }
     }
 
@@ -115,6 +123,38 @@ export async function atualizarMonitor(req: Request, res: Response, next: NextFu
     }
 
     const monitor = await monitorService.atualizarMonitor(Number(texto), ativo);
+    res.status(200).json(monitor);
+  } catch (erro) {
+    next(erro);
+  }
+}
+
+// PUT /monitores/:id/disciplinas
+export async function definirDisciplinasDoMonitor(req: Request, res: Response, next: NextFunction) {
+  try {
+    const texto = String(req.params.id);
+    const { disciplinaIds } = req.body ?? {};
+    const detalhes: Detalhe[] = [];
+
+    if (!ehIdValido(texto)) {
+      detalhes.push({ campo: 'id', problema: 'deve ser um inteiro entre 1 e 2147483647' });
+    }
+
+    // lista vazia vale: deixa o monitor sem disciplinas
+    if (!Array.isArray(disciplinaIds) || !disciplinaIds.every(ehInteiroPositivo)) {
+      detalhes.push({
+        campo: 'disciplinaIds',
+        problema: 'obrigatório, lista de inteiros entre 1 e 2147483647 (pode ser vazia)',
+      });
+    } else if (new Set(disciplinaIds).size !== disciplinaIds.length) {
+      detalhes.push({ campo: 'disciplinaIds', problema: 'não pode ter ids repetidos' });
+    }
+
+    if (detalhes.length > 0) {
+      throw erroDeValidacao(detalhes);
+    }
+
+    const monitor = await monitorService.definirDisciplinasDoMonitor(Number(texto), disciplinaIds);
     res.status(200).json(monitor);
   } catch (erro) {
     next(erro);
